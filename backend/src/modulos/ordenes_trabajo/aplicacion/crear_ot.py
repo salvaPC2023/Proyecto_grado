@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 from src.modulos.acceso_roles.dominio.puertos import RepositorioSupervisores, RepositorioTecnicos
 from src.modulos.ubicaciones_tecnicas.dominio.puertos import RepositorioUbicacionesTecnicas
 
-from ..dominio.modelos import MAX_DESCRIPCION_PASO, MAX_HORAS_POR_PASO, PASOS_SEGURIDAD, ClaveControl, OrdenDeTrabajo, PasoOT, TipoOrden
+from ..dominio.modelos import MAX_DESCRIPCION_PASO, MAX_HORAS_POR_PASO, MAX_OTS_POR_TECNICO_POR_DIA, PASOS_SEGURIDAD, ClaveControl, OrdenDeTrabajo, PasoOT, TipoOrden
 from ..dominio.puertos import RepositorioOrdenesTrabajo
 
 
@@ -40,6 +40,11 @@ class TecnicoFueraDeGrupo(Exception):
 
 class DescripcionDePasoInvalida(Exception):
     pass
+
+
+class DemasiadasOTs(Exception):
+    def __init__(self, dia):
+        super().__init__(f"El técnico ya tiene {MAX_OTS_POR_TECNICO_POR_DIA} órdenes de trabajo el {dia:%d/%m/%Y}")
 
 
 @dataclass
@@ -97,6 +102,10 @@ def crear_ot(
         tecnico_asignado_id, supervisor_usuario_id
     ):
         raise TecnicoFueraDeGrupo()
+    # para no sobrecargar a una persona en un mismo día
+    dia = fecha_inic_planif.date()
+    if len(repositorio_ots.listar_por_tecnico(tecnico_asignado_id, dia)) >= MAX_OTS_POR_TECNICO_POR_DIA:
+        raise DemasiadasOTs(dia)
 
     ot_id = uuid4()
     pasos_seguridad = [

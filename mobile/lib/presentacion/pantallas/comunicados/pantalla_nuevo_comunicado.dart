@@ -27,8 +27,8 @@ class _PantallaNuevoComunicadoState extends ConsumerState<PantallaNuevoComunicad
   final _titulo = TextEditingController();
   final _texto = TextEditingController();
   CategoriaComunicado _categoria = CategoriaComunicado.general;
-  // por defecto vence en una semana, al final del día
-  DateTime _expiracion = DateUtils.dateOnly(DateTime.now()).add(const Duration(days: 7, hours: 23, minutes: 59));
+  // por defecto vence al final del día siguiente; el supervisor puede elegir otro día
+  DateTime _expiracion = DateUtils.dateOnly(DateTime.now()).add(const Duration(days: 1, hours: 23, minutes: 59));
   String? _tecnicoId;
   Uint8List? _imagen;
   String? _nombreImagen;

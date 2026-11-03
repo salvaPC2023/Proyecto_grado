@@ -6,9 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:maintenance_app/dominio/repositorios/repositorio_notificaciones.dart';
 import 'package:maintenance_app/nucleo/di.dart';
 import 'package:maintenance_app/nucleo/sesion.dart';
+import 'package:maintenance_app/presentacion/viewmodels/comunicados_vm.dart';
 import 'package:maintenance_app/presentacion/widgets/registro_notificaciones.dart';
 
 import '../modulos/acceso_roles/repositorios_falsos.dart';
+import '../modulos/comunicados/repositorios_falsos.dart';
 import 'almacen_falso.dart';
 
 // Tarjeta 23: el celular se registra al iniciar sesión para recibir los avisos de pasos sin cerrar
@@ -43,14 +45,17 @@ void main() {
   late ServicioPushFalso push;
   late RepositorioNotificacionesFalso repositorio;
   late ProviderContainer contenedor;
+  late RepositorioComunicadosFalso comunicados;
 
   Future<void> montar(WidgetTester tester) async {
     push = ServicioPushFalso();
+    comunicados = RepositorioComunicadosFalso();
     repositorio = RepositorioNotificacionesFalso();
     contenedor = ProviderContainer(overrides: [
       servicioPushProvider.overrideWithValue(push),
       repositorioNotificacionesProvider.overrideWithValue(repositorio),
       repositorioSesionGuardadaProvider.overrideWithValue(RepositorioSesionGuardadaEnMemoria()),
+      repositorioComunicadosProvider.overrideWithValue(comunicados),
     ]);
     addTearDown(contenedor.dispose);
     final mensajero = GlobalKey<ScaffoldMessengerState>();
@@ -119,5 +124,19 @@ void main() {
     await tester.pump();
 
     expect(find.text('Pasos sin cerrar: Tienes 2 pasos sin cerrar.'), findsOneWidget);
+  });
+
+  testWidgets('al llegar una notificación con la app abierta se actualizan los comunicados', (tester) async {
+    await montar(tester);
+    iniciarSesion();
+    await tester.pumpAndSettle();
+    expect(await contenedor.read(comunicadosViewModelProvider.future), isEmpty);
+
+    comunicados.comunicados.add(crearComunicado(titulo: 'Revisa tu cierre', personal: true));
+    push.mensajes.add(const NotificacionRecibida(titulo: 'Comunicado personal', cuerpo: 'Ana Rojas: Revisa tu cierre'));
+    await tester.pumpAndSettle();
+
+    final actuales = await contenedor.read(comunicadosViewModelProvider.future);
+    expect(actuales.single.titulo, 'Revisa tu cierre');
   });
 }

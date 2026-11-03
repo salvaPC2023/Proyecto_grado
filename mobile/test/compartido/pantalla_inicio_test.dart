@@ -6,6 +6,7 @@ import 'package:maintenance_app/presentacion/pantallas/inicio/pantalla_inicio.da
 import 'package:maintenance_app/presentacion/pantallas/supervisores/pantalla_lista_supervisores.dart';
 
 import '../modulos/acceso_roles/repositorios_falsos.dart';
+import '../modulos/comunicados/repositorios_falsos.dart';
 import '../modulos/ordenes_trabajo/repositorios_falsos.dart';
 import 'app_de_prueba.dart';
 
@@ -14,6 +15,19 @@ void main() {
     await montarPantalla(tester, const PantallaInicio(), sesion: perfilTecnico);
 
     expect(find.text('Técnico Luis Quispe Mamani'), findsOneWidget);
+  });
+
+  testWidgets('al deslizar hacia abajo aparece el comunicado personal que llegó después', (tester) async {
+    // prueba de verificación del 03/11/2026: el comunicado personal no aparecía hasta cerrar sesión
+    final comunicados = RepositorioComunicadosFalso();
+    await montarPantalla(tester, const PantallaInicio(), sesion: perfilTecnico, comunicados: comunicados);
+    expect(find.text('Revisa tu cierre'), findsNothing);
+
+    comunicados.comunicados.add(crearComunicado(titulo: 'Revisa tu cierre', personal: true));
+    await tester.fling(find.byType(SingleChildScrollView), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Revisa tu cierre'), findsOneWidget);
   });
 
   testWidgets('el técnico va a sus OTs', (tester) async {

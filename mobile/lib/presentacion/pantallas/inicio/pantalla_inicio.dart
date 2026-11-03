@@ -6,6 +6,7 @@ import '../../../nucleo/sesion.dart';
 import '../../../nucleo/tema.dart';
 import '../../widgets/avisos_conexion.dart';
 import '../../widgets/barra_navegacion_inferior.dart';
+import '../../viewmodels/comunicados_vm.dart';
 import '../../viewmodels/ordenes_trabajo_vm.dart';
 import '../../widgets/encabezado_usuario.dart';
 import '../comunicados/secciones_comunicados.dart';
@@ -22,34 +23,47 @@ class PantallaInicio extends ConsumerWidget {
     // las mismas OTs de hoy que se ven al tocar "Ver Órdenes de Trabajo"
     final otsDeHoy = esSupervisor ? ref.watch(otsGrupoViewModelProvider) : ref.watch(misOtsViewModelProvider);
 
+    // deslizar hacia abajo vuelve a pedir los comunicados y el avance de las OTs de hoy
+    Future<void> actualizar() => Future.wait([
+          ref.read(comunicadosViewModelProvider.notifier).recargar(),
+          esSupervisor
+              ? ref.read(otsGrupoViewModelProvider.notifier).recargar()
+              : ref.read(misOtsViewModelProvider.notifier).recargar(),
+        ]);
+
     return Scaffold(
       backgroundColor: ColoresApp.fondo,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const EncabezadoUsuario(),
-              const SizedBox(height: 20),
-              // los cierres se registran solo como técnico; el supervisor no tiene cola
-              if (!esSupervisor) const AvisoCierresPendientes(),
-              _TarjetaProgreso(
-                textoBoton: 'Ver Órdenes de Trabajo',
-                esSupervisor: esSupervisor,
-                ots: otsDeHoy.value ?? const [],
-                cargando: otsDeHoy.isLoading,
-                onVerOts: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => esSupervisor ? const PantallaOtsGrupo() : const PantallaMisOts(),
+        child: RefreshIndicator(
+          onRefresh: actualizar,
+          child: SingleChildScrollView(
+            // aunque el contenido quepa en la pantalla, se puede deslizar para actualizar
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const EncabezadoUsuario(),
+                const SizedBox(height: 20),
+                // los cierres se registran solo como técnico; el supervisor no tiene cola
+                if (!esSupervisor) const AvisoCierresPendientes(),
+                _TarjetaProgreso(
+                  textoBoton: 'Ver Órdenes de Trabajo',
+                  esSupervisor: esSupervisor,
+                  ots: otsDeHoy.value ?? const [],
+                  cargando: otsDeHoy.isLoading,
+                  onVerOts: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => esSupervisor ? const PantallaOtsGrupo() : const PantallaMisOts(),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              const SeccionTablon(),
-              const SizedBox(height: 20),
-              const SeccionComunicadosPersonales(),
-            ],
+                const SizedBox(height: 20),
+                const SeccionTablon(),
+                const SizedBox(height: 20),
+                const SeccionComunicadosPersonales(),
+              ],
+            ),
           ),
         ),
       ),

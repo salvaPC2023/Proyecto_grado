@@ -13,6 +13,7 @@ PASOS_SEGURIDAD = ("Piense de manera inteligente", "Vea, diga, haga algo", "Se t
 # límites acordados tras las pruebas con usuarios (29/10/2026): evitan valores absurdos
 MAX_HORAS_POR_PASO = Decimal("12")  # planificadas por el supervisor o trabajadas por el técnico
 MAX_DESCRIPCION_PASO = 500  # descripción de un paso escrita por el supervisor
+MAX_OTS_POR_TECNICO_POR_DIA = 10  # contando todas las OT del técnico que ocupan el día de inicio de la nueva
 MAX_DESCRIPCION_CIERRE = 4000  # lo que escribe el técnico, o el texto estandarizado que es algo más largo
 # un día después del fin planificado, los PM01 sin cerrar se cierran solos como no ejecutados
 PLAZO_DE_CIERRE = timedelta(days=1)

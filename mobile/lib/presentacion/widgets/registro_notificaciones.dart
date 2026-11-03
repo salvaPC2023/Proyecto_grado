@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../nucleo/di.dart';
 import '../../nucleo/sesion.dart';
+import '../viewmodels/comunicados_vm.dart';
 
 /// Tarjeta 23: registra el celular en el backend al iniciar sesión, para que lleguen los avisos de pasos sin
 /// cerrar antes del fin del turno, y lo da de baja al cerrar sesión. Con la app abierta, Android no muestra la
@@ -18,7 +19,7 @@ class RegistroNotificaciones extends ConsumerStatefulWidget {
   ConsumerState<RegistroNotificaciones> createState() => _RegistroNotificacionesState();
 }
 
-class _RegistroNotificacionesState extends ConsumerState<RegistroNotificaciones> {
+class _RegistroNotificacionesState extends ConsumerState<RegistroNotificaciones> with WidgetsBindingObserver {
   final List<StreamSubscription<Object>> _suscripciones = [];
 
   bool get _conSesion => (ref.read(sesionProvider)?.id ?? '').isNotEmpty;
@@ -26,12 +27,15 @@ class _RegistroNotificacionesState extends ConsumerState<RegistroNotificaciones>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final push = ref.read(servicioPushProvider);
     _suscripciones
       ..add(push.tokensNuevos.listen((token) {
         if (_conSesion) _registrar(token);
       }))
       ..add(push.enPrimerPlano.listen((notificacion) {
+        // puede ser un comunicado personal nuevo: el tablón del inicio lo muestra sin que el técnico haga nada
+        _actualizarComunicados();
         widget.mensajero.currentState?.showSnackBar(SnackBar(
           content: Text('${notificacion.titulo}: ${notificacion.cuerpo}'),
           duration: const Duration(seconds: 8),
@@ -43,10 +47,21 @@ class _RegistroNotificacionesState extends ConsumerState<RegistroNotificaciones>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     for (final suscripcion in _suscripciones) {
       suscripcion.cancel();
     }
     super.dispose();
+  }
+
+  // al volver a la app (por ejemplo, tocando la notificación) se ven los comunicados que llegaron mientras tanto
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    if (estado == AppLifecycleState.resumed) _actualizarComunicados();
+  }
+
+  void _actualizarComunicados() {
+    if (_conSesion) ref.invalidate(comunicadosViewModelProvider);
   }
 
   Future<void> _registrarEsteCelular() async {

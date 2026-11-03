@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from src.modulos.ordenes_trabajo.aplicacion.crear_ot import DescripcionDePasoInvalida, FechasInvalidas, HorasInvalidas, PasoSolicitado, PrioridadInvalida, SinPasoPM01, SupervisorNoEncontrado, TecnicoFueraDeGrupo, UbicacionNoEncontrada, crear_ot
+from src.modulos.ordenes_trabajo.aplicacion.crear_ot import DemasiadasOTs, DescripcionDePasoInvalida, FechasInvalidas, HorasInvalidas, PasoSolicitado, PrioridadInvalida, SinPasoPM01, SupervisorNoEncontrado, TecnicoFueraDeGrupo, UbicacionNoEncontrada, crear_ot
 from src.modulos.acceso_roles.dominio.modelos import Supervisor
 from src.modulos.ordenes_trabajo.dominio.modelos import PASOS_SEGURIDAD, PasoOT, orden_de_paso
 from src.modulos.ubicaciones_tecnicas.dominio.modelos import UbicacionTecnica
@@ -156,3 +156,20 @@ def test_un_pm01_no_se_planifica_con_mas_de_12_horas(repositorios):
 def test_la_descripcion_de_un_paso_no_pasa_de_500_caracteres(repositorios):
     with pytest.raises(DescripcionDePasoInvalida):
         _crear(repositorios, pasos=[pm01(descripcion="a" * 501)])
+
+
+def test_un_tecnico_no_recibe_mas_de_10_ot_el_mismo_dia(repositorios):
+    for _ in range(10):
+        _crear(repositorios)
+
+    with pytest.raises(DemasiadasOTs, match="10 órdenes de trabajo el 10/10/2026"):
+        _crear(repositorios)
+
+
+def test_el_limite_es_por_dia(repositorios):
+    for _ in range(10):
+        _crear(repositorios)
+
+    otro_dia = _crear(repositorios, fecha_inic_planif=datetime(2026, 10, 11, 8), fecha_fin_planif=datetime(2026, 10, 11, 12))
+
+    assert otro_dia.fecha_inic_planif.day == 11

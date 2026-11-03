@@ -20,7 +20,11 @@ class RepositorioOrdenesTrabajoFalso(RepositorioOrdenesTrabajo):
 
     def listar_por_tecnico(self, tecnico_id, fecha=None):
         self.fecha_recibida = fecha
-        return [ot for ot in self.ots.values() if ot.tecnico_asignado_id == tecnico_id]
+        return [
+            ot for ot in self.ots.values()
+            if ot.tecnico_asignado_id == tecnico_id
+            and (fecha is None or ot.fecha_inic_planif.date() <= fecha <= ot.fecha_fin_planif.date())
+        ]
 
     def listar_por_grupo(self, grupo_id, fecha=None):
         self.fecha_recibida = fecha
