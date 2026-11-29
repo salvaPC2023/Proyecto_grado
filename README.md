@@ -159,4 +159,12 @@ El resultado queda en mobile/coverage/lcov.info. Para verlo línea por línea en
 
 ### APK
 
+Deployado:
+
+Desde la carpeta "mobile"
+
+flutter build apk --release --split-per-abi --dart-define=API_URL=https://proyecto-grado-gndf.onrender.com/api/v1
+
+Desplegado Local:
+
 flutter build apk --release --dart-define=API_URL=https://ruby-frosty-cozily.ngrok-free.dev/api/v1

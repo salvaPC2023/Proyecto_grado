@@ -25,7 +25,8 @@ class _PantallaNuevaOtState extends ConsumerState<PantallaNuevaOt> {
   String _tipoDeOrden = _tiposDeOrden.first;
   UbicacionTecnica? _ubicacion;
   String? _profesionFiltro;
-  String? _tecnicoId;
+  String? _tecnicoId; // el líder de la cuadrilla
+  final List<String> _apoyoIds = []; // hasta maxTecnicosCuadrilla - 1
   bool _equipoEnFuncionamiento = false;
   late DateTime _inicio;
   late DateTime _fin;
@@ -98,7 +99,7 @@ class _PantallaNuevaOtState extends ConsumerState<PantallaNuevaOt> {
     final titulo = _controladorTitulo.text.trim();
     if (titulo.isEmpty) return _avisar('Escribe el título de la orden');
     if (_ubicacion == null) return _avisar('Selecciona una ubicación técnica');
-    if (_tecnicoId == null) return _avisar('Selecciona el técnico asignado');
+    if (_tecnicoId == null) return _avisar('Selecciona el técnico líder de la cuadrilla');
     if (_fin.isBefore(_inicio)) {
       return _avisar('La fecha de fin no puede ser anterior a la de inicio');
     }
@@ -113,6 +114,7 @@ class _PantallaNuevaOtState extends ConsumerState<PantallaNuevaOt> {
             tipoDeOrden: _tipoDeOrden,
             ubicacionTecnicaId: _ubicacion!.id,
             tecnicoAsignadoId: _tecnicoId!,
+            tecnicosApoyoIds: List.of(_apoyoIds),
             prioridad: _prioridad,
             estatusEquipo: _equipoEnFuncionamiento,
             fechaInicPlanif: _inicio,
@@ -222,7 +224,7 @@ class _PantallaNuevaOtState extends ConsumerState<PantallaNuevaOt> {
                             }),
                           ),
                           const SizedBox(height: 14),
-                          const _Subtitulo('Técnico asignado'),
+                          const _Subtitulo('Técnico líder (cierra los pasos)'),
                           tecnicos.when(
                             loading: () => const LinearProgressIndicator(),
                             error: (e, _) => _ErrorConReintento(
@@ -231,6 +233,15 @@ class _PantallaNuevaOtState extends ConsumerState<PantallaNuevaOt> {
                                   ref.read(tecnicosViewModelProvider.notifier).recargar,
                             ),
                             data: (lista) => _selectorTecnico(lista),
+                          ),
+                          const SizedBox(height: 14),
+                          _Subtitulo(
+                            'Técnicos de apoyo (opcional) · cuadrilla de '
+                            '${_tecnicoId == null ? 0 : 1 + _apoyoIds.length} de $maxTecnicosCuadrilla',
+                          ),
+                          tecnicos.maybeWhen(
+                            data: (lista) => _selectorApoyo(lista),
+                            orElse: () => const SizedBox.shrink(),
                           ),
                           const SizedBox(height: 14),
                           const _Subtitulo('Estado del equipo'),
@@ -383,7 +394,39 @@ class _PantallaNuevaOtState extends ConsumerState<PantallaNuevaOt> {
         for (final t in disponibles)
           t.id: '${t.nombreCompleto} (${nombresProfesion[t.profesion] ?? t.profesion})',
       },
-      onCambiar: (id) => setState(() => _tecnicoId = id),
+      onCambiar: (id) => setState(() {
+        _tecnicoId = id;
+        _apoyoIds.remove(id); // el líder no puede ser también apoyo
+      }),
+    );
+  }
+
+  /// Los técnicos de apoyo pueden ser de cualquier profesión: una cuadrilla puede mezclar mecánicos y eléctricos
+  Widget _selectorApoyo(List<Tecnico> todos) {
+    if (_tecnicoId == null) {
+      return const _Vacio(texto: 'Primero elige al técnico líder');
+    }
+    final disponibles = todos.where((t) => t.activo && t.id != _tecnicoId).toList();
+    if (disponibles.isEmpty) {
+      return const _Vacio(texto: 'No hay otros técnicos activos en tu grupo');
+    }
+    final completa = 1 + _apoyoIds.length >= maxTecnicosCuadrilla;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        for (final t in disponibles)
+          FilterChip(
+            label: Text('${t.nombreCompleto} (${nombresProfesion[t.profesion] ?? t.profesion})'),
+            selected: _apoyoIds.contains(t.id),
+            selectedColor: ColoresApp.principal.withValues(alpha: 0.15),
+            checkmarkColor: ColoresApp.principal,
+            // con la cuadrilla completa solo se puede quitar
+            onSelected: _apoyoIds.contains(t.id) || !completa
+                ? (elegido) => setState(() => elegido ? _apoyoIds.add(t.id) : _apoyoIds.remove(t.id))
+                : null,
+          ),
+      ],
     );
   }
 }

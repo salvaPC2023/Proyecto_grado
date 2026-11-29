@@ -1,7 +1,7 @@
 from datetime import date, datetime, time, timedelta
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -9,7 +9,7 @@ from src.modulos.acceso_roles.infraestructura.orm import TecnicoORM
 
 from ..dominio.modelos import PLAZO_DE_CIERRE, CierrePaso, EstatusOT, OrdenDeTrabajo, PasoOT, orden_de_paso
 from ..dominio.puertos import CierreDuplicado, RepositorioOrdenesTrabajo
-from .orm import CierrePasoORM, OrdenDeTrabajoORM, PasoOTORM
+from .orm import ApoyoOTORM, CierrePasoORM, OrdenDeTrabajoORM, PasoOTORM
 
 
 def rango_del_dia(fecha: date) -> tuple[datetime, datetime]:
@@ -52,6 +52,7 @@ def ot_a_dominio(orm: OrdenDeTrabajoORM) -> OrdenDeTrabajo:
         fecha_fin_planif=orm.fecha_fin_planif,
         fecha_cierre=orm.fecha_cierre,
         pasos=sorted((paso_a_dominio(p) for p in orm.pasos), key=orden_de_paso),
+        tecnicos_apoyo_ids=[a.tecnico_id for a in orm.apoyo],
     )
 
 
@@ -77,6 +78,7 @@ class RepositorioOrdenesTrabajoSQL(RepositorioOrdenesTrabajo):
                 PasoOTORM(id=p.id, ot_id=p.ot_id, numero_paso=p.numero_paso, descripcion=p.descripcion, clave_control=p.clave_control, horas_planificadas=p.horas_planificadas)
                 for p in ot.pasos
             ],
+            apoyo=[ApoyoOTORM(ot_id=ot.id, tecnico_id=t, orden=i) for i, t in enumerate(ot.tecnicos_apoyo_ids, start=1)],
         )
         self._sesion.add(orm)
         self._sesion.commit()
@@ -110,7 +112,9 @@ class RepositorioOrdenesTrabajoSQL(RepositorioOrdenesTrabajo):
         return ot_a_dominio(ot)
 
     def listar_por_tecnico(self, tecnico_id: UUID, fecha: date | None = None) -> list[OrdenDeTrabajo]:
-        consulta = select(OrdenDeTrabajoORM).where(OrdenDeTrabajoORM.tecnico_asignado_id == tecnico_id)
+        # las OT donde es líder y también donde es apoyo de la cuadrilla
+        es_apoyo = OrdenDeTrabajoORM.id.in_(select(ApoyoOTORM.ot_id).where(ApoyoOTORM.tecnico_id == tecnico_id))
+        consulta = select(OrdenDeTrabajoORM).where(or_(OrdenDeTrabajoORM.tecnico_asignado_id == tecnico_id, es_apoyo))
         return self.ejecutar(consulta, fecha)
 
     def listar_por_grupo(self, grupo_id: UUID, fecha: date | None = None) -> list[OrdenDeTrabajo]:

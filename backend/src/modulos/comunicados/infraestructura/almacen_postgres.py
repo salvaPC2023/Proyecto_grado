@@ -8,8 +8,8 @@ from .orm import ImagenComunicadoORM
 
 
 class AlmacenImagenesPostgres(AlmacenImagenes):
-    """Guarda las imágenes dentro de la base de datos. Se usa en servidores cuyo disco se borra al reiniciar
-    (Render gratuito): así la imagen se conserva junto con su comunicado y entra en el mismo respaldo"""
+    """Guarda las imágenes dentro de la base de datos, porque el disco del servidor (Render) se borra al reiniciar:
+    así la imagen se conserva junto con su comunicado y entra en el mismo respaldo"""
 
     def __init__(self, sesion: Session):
         self._sesion = sesion

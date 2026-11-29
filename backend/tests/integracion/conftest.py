@@ -83,8 +83,6 @@ def api(sesiones, tmp_path, monkeypatch):
         finally:
             sesion.close()
 
-    # las imágenes de los comunicados van a una carpeta temporal, no a datos/
-    monkeypatch.setattr(settings, "comunicados_imagenes_dir", str(tmp_path / "imagenes"))
     app.dependency_overrides[get_db] = get_db_de_prueba
     # como al arrancar el backend: se crea el administrador inicial, que hace su primer acceso
     with sesiones() as sesion:

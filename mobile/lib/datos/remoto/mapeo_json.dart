@@ -155,12 +155,18 @@ OrdenTrabajo ordenTrabajoDesdeJson(Json json) {
     fechaFinPlanif: DateTime.parse(json['fecha_fin_planif'] as String),
     fechaCierre: fechaCierre == null ? null : DateTime.parse(fechaCierre as String),
     ubicacion: ubicacion == null ? null : ubicacionDesdeJson(ubicacion as Json),
-    tecnico: tecnico == null
-        ? null
-        : TecnicoDeOt(nombre: (tecnico as Json)['nombre'] as String, profesion: tecnico['profesion'] as String),
+    tecnico: tecnico == null ? null : tecnicoDeOtDesdeJson(tecnico as Json),
+    tecnicosApoyo: ((json['tecnicos_apoyo'] as List?) ?? const []).map((t) => tecnicoDeOtDesdeJson(t as Json)).toList(),
     pasos: (json['pasos'] as List).map((p) => pasoDesdeJson(p as Json)).toList(),
   );
 }
+
+TecnicoDeOt tecnicoDeOtDesdeJson(Json json) => TecnicoDeOt(
+      nombre: json['nombre'] as String,
+      profesion: json['profesion'] as String,
+      id: json['id'] as String?,
+      usuarioId: json['usuario_id'] as String?,
+    );
 
 Json pasoNuevoAJson(PasoNuevo paso) => {
       'descripcion': paso.descripcion,

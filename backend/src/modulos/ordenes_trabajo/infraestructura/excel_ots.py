@@ -13,17 +13,19 @@ from src.modulos.ubicaciones_tecnicas.dominio.modelos import UbicacionTecnica
 from ..dominio.modelos import OrdenDeTrabajo
 
 # el orden de las columnas no se cambia: el supervisor copia la tabla a un Excel con macros que carga SAP
-# anchos ajustados para que las 18 columnas se lean impresas en una hoja A4 horizontal
+# anchos ajustados para que las columnas se lean impresas en una hoja A4 horizontal.
+# "Técnicos de apoyo" (la cuadrilla) va al final para no mover las columnas que ya usa la macro
 COLUMNAS = [
     ("Título OT", 26), ("Tipo de orden", 9), ("Prioridad", 9), ("Estado OT", 11), ("Equipo en marcha", 10),
     ("Ubicación técnica", 28), ("Técnico", 18), ("Inicio planificado", 16), ("Fin planificado", 16), ("Fecha de cierre OT", 16),
     ("N.º paso", 7), ("Descripción del paso", 28), ("Horas planificadas", 11),
     ("Resultado", 13), ("Tiempo real (h)", 10), ("Fecha de notificación", 16), ("Trabajo finalizado", 10), ("Descripción del trabajo realizado", 42),
+    ("Técnicos de apoyo", 22),
 ]
 COLUMNAS_FECHA = (8, 9, 10, 16)
 COLUMNAS_HORAS = (13, 15)
 # el texto largo baja de línea dentro de su celda en vez de cortarse o taparse con la columna vecina
-COLUMNAS_TEXTO_LARGO = (1, 6, 7, 12, 18)
+COLUMNAS_TEXTO_LARGO = (1, 6, 7, 12, 18, 19)
 COLUMNA_RESULTADO = 14
 
 FORMATO_FECHA = "dd/mm/yyyy hh:mm"
@@ -98,6 +100,7 @@ def _filas_de_datos(ots: list[OrdenDeTrabajo], ubicaciones: dict[UUID, Ubicacion
                 cierre.fecha_hora_notificacion if cierre else None,
                 ("Sí" if cierre.trabajo_finalizado else "No") if cierre else None,
                 cierre.descripcion_trabajo_realizado if cierre else None,
+                ", ".join(tecnicos.get(t, "") for t in ot.tecnicos_apoyo_ids) or None,
             ]
 
 

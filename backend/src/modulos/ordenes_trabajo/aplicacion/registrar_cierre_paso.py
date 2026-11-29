@@ -45,6 +45,10 @@ class DescripcionMuyLarga(Exception):
     pass
 
 
+class SoloElLiderCierra(Exception):
+    """El técnico es de apoyo en la cuadrilla: puede ver la OT, pero los pasos los cierra el líder"""
+
+
 class OTVencida(Exception):
     """Pasó el plazo para cerrar: los pasos pendientes se cierran solos como no ejecutados"""
 
@@ -75,8 +79,10 @@ def registrar_cierre_paso(
     if ot is None:
         raise OTNoEncontrada()
     tecnico = repositorio_tecnicos.obtener_por_usuario_id(tecnico_usuario_id)
-    if tecnico is None or tecnico.id != ot.tecnico_asignado_id:
+    if tecnico is None or not ot.es_de_la_cuadrilla(tecnico.id):
         raise SinAccesoAOT()
+    if tecnico.id != ot.tecnico_asignado_id:
+        raise SoloElLiderCierra()
 
     paso = next((p for p in ot.pasos if p.id == paso_id), None)
     if paso is None:

@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from src.modulos.ordenes_trabajo.aplicacion.crear_ot import DemasiadasOTs, DescripcionDePasoInvalida, FechasInvalidas, HorasInvalidas, PasoSolicitado, PrioridadInvalida, SinPasoPM01, SupervisorNoEncontrado, TecnicoFueraDeGrupo, UbicacionNoEncontrada, crear_ot
+from src.modulos.ordenes_trabajo.aplicacion.crear_ot import CuadrillaInvalida, DemasiadasOTs, DescripcionDePasoInvalida, FechasInvalidas, HorasInvalidas, PasoSolicitado, PrioridadInvalida, SinPasoPM01, SupervisorNoEncontrado, TecnicoFueraDeGrupo, UbicacionNoEncontrada, crear_ot
 from src.modulos.acceso_roles.dominio.modelos import Supervisor
 from src.modulos.ordenes_trabajo.dominio.modelos import PASOS_SEGURIDAD, PasoOT, orden_de_paso
 from src.modulos.ubicaciones_tecnicas.dominio.modelos import UbicacionTecnica
@@ -15,6 +15,7 @@ SUPERVISOR = uuid4()
 OTRO_SUPERVISOR = uuid4()
 REGISTRO_SUPERVISOR = Supervisor(id=uuid4(), usuario_id=SUPERVISOR, horario_entrada=time(7), horario_salida=time(15))
 TECNICO = uuid4()
+APOYO_1, APOYO_2 = uuid4(), uuid4()
 TECNICO_DE_OTRO_GRUPO = uuid4()
 UBICACION = UbicacionTecnica(id=uuid4(), sector="Embotellado", subsector="Area 1", sistema="Llenadora")
 
@@ -24,7 +25,7 @@ def repositorios():
     return {
         "repositorio_ots": RepositorioOrdenesTrabajoFalso(),
         "repositorio_ubicaciones": RepositorioUbicacionesFalso([UBICACION]),
-        "repositorio_tecnicos": RepositorioTecnicosFalso(supervisor_de_tecnico={TECNICO: SUPERVISOR, TECNICO_DE_OTRO_GRUPO: OTRO_SUPERVISOR}),
+        "repositorio_tecnicos": RepositorioTecnicosFalso(supervisor_de_tecnico={TECNICO: SUPERVISOR, APOYO_1: SUPERVISOR, APOYO_2: SUPERVISOR, TECNICO_DE_OTRO_GRUPO: OTRO_SUPERVISOR}),
         "repositorio_supervisores": RepositorioSupervisoresFalso([REGISTRO_SUPERVISOR]),
     }
 
@@ -158,16 +159,52 @@ def test_la_descripcion_de_un_paso_no_pasa_de_500_caracteres(repositorios):
         _crear(repositorios, pasos=[pm01(descripcion="a" * 501)])
 
 
-def test_un_tecnico_no_recibe_mas_de_10_ot_el_mismo_dia(repositorios):
-    for _ in range(10):
+def test_un_tecnico_no_recibe_mas_de_5_ot_el_mismo_dia(repositorios):
+    # pedido de la segunda institución (29/11/2026): antes eran 10
+    for _ in range(5):
         _crear(repositorios)
 
-    with pytest.raises(DemasiadasOTs, match="10 órdenes de trabajo el 10/10/2026"):
+    with pytest.raises(DemasiadasOTs, match="líder ya tiene 5 órdenes de trabajo el 10/10/2026"):
         _crear(repositorios)
+
+
+def test_el_limite_cuenta_las_ot_donde_el_tecnico_es_apoyo(repositorios):
+    for _ in range(5):
+        _crear(repositorios, tecnicos_apoyo_ids=[APOYO_1])
+
+    with pytest.raises(DemasiadasOTs, match="técnico de apoyo"):
+        _crear(repositorios, tecnico_asignado_id=APOYO_2, tecnicos_apoyo_ids=[APOYO_1])
+    with pytest.raises(DemasiadasOTs, match="líder"):
+        _crear(repositorios, tecnico_asignado_id=APOYO_1)
+
+
+def test_crea_la_ot_con_su_cuadrilla(repositorios):
+    ot = _crear(repositorios, tecnicos_apoyo_ids=[APOYO_1, APOYO_2])
+
+    assert ot.tecnico_asignado_id == TECNICO
+    assert ot.tecnicos_apoyo_ids == [APOYO_1, APOYO_2]
+    assert ot.cuadrilla == [TECNICO, APOYO_1, APOYO_2]
+
+
+def test_la_cuadrilla_puede_ser_de_un_solo_tecnico(repositorios):
+    ot = _crear(repositorios)
+
+    assert ot.cuadrilla == [TECNICO]
+
+
+def test_un_tecnico_de_apoyo_de_otro_grupo_no_se_acepta(repositorios):
+    with pytest.raises(TecnicoFueraDeGrupo):
+        _crear(repositorios, tecnicos_apoyo_ids=[APOYO_1, TECNICO_DE_OTRO_GRUPO])
+
+
+@pytest.mark.parametrize("apoyo", [[TECNICO], [APOYO_1, APOYO_1]])
+def test_el_lider_o_un_apoyo_no_se_repite_en_la_cuadrilla(repositorios, apoyo):
+    with pytest.raises(CuadrillaInvalida):
+        _crear(repositorios, tecnicos_apoyo_ids=apoyo)
 
 
 def test_el_limite_es_por_dia(repositorios):
-    for _ in range(10):
+    for _ in range(5):
         _crear(repositorios)
 
     otro_dia = _crear(repositorios, fecha_inic_planif=datetime(2026, 10, 11, 8), fecha_fin_planif=datetime(2026, 10, 11, 12))

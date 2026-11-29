@@ -64,7 +64,11 @@ def test_la_ot_incluye_el_nombre_y_la_profesion_del_tecnico(cliente, ot):
     # se muestran en el cuadro "Coordinación" del detalle de la OT
     respuesta = cliente.post(_url(ot, ot.pasos[1]), json=CIERRE)
 
-    assert respuesta.json()["tecnico"] == {"nombre": "Juan Perez", "profesion": "mecanico"}
+    tecnico = respuesta.json()["tecnico"]
+    assert (tecnico["nombre"], tecnico["profesion"]) == ("Juan Perez", "mecanico")
+    assert tecnico["id"] == str(ot.tecnico_asignado_id)
+    assert tecnico["usuario_id"] is not None
+    assert respuesta.json()["tecnicos_apoyo"] == []
 
 
 def test_paso_ya_cerrado_responde_409(cliente, ot):

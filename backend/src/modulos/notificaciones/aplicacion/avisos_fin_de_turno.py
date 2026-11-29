@@ -50,7 +50,8 @@ def avisos_del_turno(
             continue
         pendientes = sum(
             1
-            for ot in repositorio_ots.listar_por_tecnico(tecnico.id, dia) if ot.estatus != "cerrada"
+            # solo las OT donde es líder: los técnicos de apoyo no cierran pasos
+            for ot in repositorio_ots.listar_por_tecnico(tecnico.id, dia) if ot.estatus != "cerrada" and ot.tecnico_asignado_id == tecnico.id
             for paso in ot.pasos if paso.clave_control == "PM01" and paso.cierre is None
         )
         if pendientes:

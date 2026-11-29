@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from src.main import app
 from src.modulos.acceso_roles.infraestructura.dependencias import UsuarioAutenticado, obtener_usuario_actual
+from src.modulos.estandarizacion.dominio.modelos import Advertencia, RespuestaModelo
 from src.modulos.estandarizacion.dominio.puertos import ServicioEstandarizacion, ServicioNoDisponible, TiempoAgotado
 from src.modulos.estandarizacion.infraestructura import router
 
@@ -15,13 +16,13 @@ class ServicioQueFalla(ServicioEstandarizacion):
     def __init__(self, error):
         self.error = error
 
-    def estandarizar(self, texto):
+    def estandarizar(self, texto, contexto=None):
         raise self.error
 
 
 class ServicioQueResponde(ServicioEstandarizacion):
-    def estandarizar(self, texto):
-        return "Equipo intervenido: Motor\n\nActividades realizadas:\n- Se cambió el rodamiento"
+    def estandarizar(self, texto, contexto=None):
+        return RespuestaModelo("Equipo intervenido: Motor\n\nActividades realizadas:\n- Se cambió el rodamiento", [Advertencia("rodamiento del motor", "Revisa el motor")])
 
 
 @pytest.fixture
@@ -43,6 +44,7 @@ def test_devuelve_el_texto_estandarizado(cliente, monkeypatch):
 
     assert respuesta.status_code == 200
     assert respuesta.json()["texto_estandarizado"].startswith("Equipo intervenido:")
+    assert respuesta.json()["advertencias"] == ["Revisa el motor («rodamiento del motor»)"]
 
 
 def test_si_el_modelo_no_responde_a_tiempo_responde_504(cliente, monkeypatch):

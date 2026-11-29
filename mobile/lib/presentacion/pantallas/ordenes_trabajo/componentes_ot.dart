@@ -43,6 +43,13 @@ class EncabezadoOts extends StatelessWidget {
   }
 }
 
+/// "Carlos Mamani" o, con técnicos de apoyo, "Carlos Mamani + 2 de apoyo"
+String nombreDeCuadrilla(OrdenTrabajo ot, String? nombreLider) {
+  final lider = nombreLider ?? ot.tecnico?.nombre ?? 'Técnico';
+  final apoyo = ot.tecnicosApoyo.length;
+  return apoyo == 0 ? lider : '$lider + $apoyo de apoyo';
+}
+
 class TarjetaOt extends StatelessWidget {
   const TarjetaOt({super.key, required this.ot, this.nombreTecnico, this.onTap});
   final OrdenTrabajo ot;

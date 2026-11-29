@@ -24,36 +24,19 @@ class EncabezadoUsuario extends ConsumerWidget {
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const PantallaMiPerfil()),
           ),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFF60A5FA), width: 2),
-                ),
-                padding: const EdgeInsets.all(2),
-                child: CircleAvatar(
-                  backgroundColor: Colors.white,
-                  backgroundImage: AssetImage(imagenAvatar),
-                ),
-              ),
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF10B981),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2),
-                  ),
-                ),
-              ),
-            ],
+          // observación de la defensa interna: sin el punto verde, que parecía indicar "conectado"
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFF60A5FA), width: 2),
+            ),
+            padding: const EdgeInsets.all(2),
+            child: CircleAvatar(
+              backgroundColor: Colors.white,
+              backgroundImage: AssetImage(imagenAvatar),
+            ),
           ),
         ),
         const SizedBox(width: 14),

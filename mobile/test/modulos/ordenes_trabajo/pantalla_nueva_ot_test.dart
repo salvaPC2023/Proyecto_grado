@@ -53,6 +53,30 @@ void main() {
     expect(find.text('Pantalla base'), findsOneWidget);
   });
 
+  testWidgets('crea la OT con su cuadrilla: el líder y los técnicos de apoyo', (tester) async {
+    // pedido de la segunda institución (29/11/2026)
+    final repositorio = RepositorioOrdenesTrabajoFalso();
+    await montarPantalla(tester, const PantallaNuevaOt(), sesion: perfilSupervisor, ordenes: repositorio);
+
+    expect(find.text('Primero elige al técnico líder'), findsOneWidget);
+    await tester.enterText(campoTitulo, 'Cambio de aceite');
+    await tocar(tester, find.text('Toca para elegir entre 2 ubicaciones'));
+    await tocar(tester, find.text('TR-01'));
+    await tocar(tester, find.byType(DropdownButton<String?>).last);
+    await tocar(tester, find.text('Luis Quispe Mamani (Eléctrico)').last);
+    // el líder no aparece entre los de apoyo, ni los técnicos inactivos
+    expect(find.widgetWithText(FilterChip, 'Luis Quispe Mamani (Eléctrico)'), findsNothing);
+    expect(find.widgetWithText(FilterChip, 'Pedro Soliz (Eléctrico)'), findsNothing);
+    final marco = find.widgetWithText(FilterChip, 'Marco Rojas (Mecánico)');
+    await tester.ensureVisible(marco);
+    await tocar(tester, marco);
+    expect(find.textContaining('CUADRILLA DE 2 DE 4'), findsOneWidget);
+    await agregarPaso(tester, descripcion: 'Drenar el aceite', horas: '2');
+    await tocar(tester, find.text('Crear Orden de Trabajo'));
+
+    expect(repositorio.apoyoCreado, ['t2']);
+  });
+
   testWidgets('el paso PM01 necesita descripción y horas', (tester) async {
     await montarPantalla(tester, const PantallaNuevaOt(), sesion: perfilSupervisor);
 

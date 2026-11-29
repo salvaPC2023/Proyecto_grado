@@ -111,3 +111,25 @@ def test_importar_dos_veces_las_mismas_ots_no_las_duplica(api, supervisor):
     assert {"dato": "OT 1: Cambio de tapadora", "motivo": "Ya está registrada"} in [
         {"dato": o["dato"], "motivo": o["motivo"]} for o in segunda["omitidos"]
     ]
+
+
+def test_importa_la_cuadrilla_con_lider_y_tecnicos_de_apoyo(api, supervisor):
+    # pedido de la segunda institución (29/11/2026): Técnico Líder y Técnicos de Apoyo
+    libro = load_workbook(BytesIO(plantilla_excel(
+        [(n, "Mecanico", supervisor["nombre"]) for n in ("Carlos Mamani Quispe", "Luis Torrez Vargas", "Miguel Angel Choque")],
+        [], [UBICACION],
+    )))
+    hoja = libro.create_sheet("Ordenes de trabajo")
+    hoja.append(["OT", "Título", "Tipo", "Ubicación Técnica", "Técnico Líder", "Técnicos de Apoyo", "Prioridad", "Inicio", "Fin",
+                 "Equipo en Funcionamiento", "Clave", "Descripción del Paso", "Horas"])
+    hoja.append([1, "Cambio de aceite", "OE01", " / ".join(UBICACION), "Carlos Mamani Quispe",
+                 "Luis Torrez Vargas, Miguel Angel Choque", 2, INICIO, FIN, "No", "PM01", "Drenar el aceite", 1])
+    archivo = BytesIO()
+    libro.save(archivo)
+
+    resultado = importar(api, supervisor["sesion"], archivo.getvalue())
+
+    assert resultado["errores"] == [] and resultado["ots_creadas"] == 1
+    [ot_creada] = api.cliente.get("/api/v1/ordenes-trabajo/grupo", headers=supervisor["sesion"], params={"fecha": HOY.isoformat()}).json()
+    assert ot_creada["tecnico"]["nombre"] == "Carlos Mamani Quispe"
+    assert [t["nombre"] for t in ot_creada["tecnicos_apoyo"]] == ["Luis Torrez Vargas", "Miguel Angel Choque"]

@@ -24,13 +24,14 @@ class ComunicadoORM(Base):
     categoria: Mapped[str] = mapped_column(
         SQLEnum("seguridad", "mantenimiento", "produccion", "general", name="categoria_comunicado_enum", create_type=False)
     )
-    imagen: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    # nombre de la imagen en imagenes_comunicados; la imagen se guarda antes que el comunicado
+    imagen: Mapped[str | None] = mapped_column(String(60), ForeignKey("imagenes_comunicados.nombre"), nullable=True)
     fecha_envio: Mapped[datetime] = mapped_column(DateTime)
     fecha_expiracion: Mapped[datetime] = mapped_column(DateTime)
 
 
 class ImagenComunicadoORM(Base):
-    """Imagen guardada en la base (COMUNICADOS_ALMACEN=postgres); el comunicado la referencia por su nombre"""
+    """Contenido de la imagen de un comunicado, que la referencia por su nombre"""
     __tablename__ = "imagenes_comunicados"
 
     nombre: Mapped[str] = mapped_column(String(60), primary_key=True)

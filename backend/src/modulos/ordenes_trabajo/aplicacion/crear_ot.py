@@ -43,8 +43,13 @@ class DescripcionDePasoInvalida(Exception):
 
 
 class DemasiadasOTs(Exception):
-    def __init__(self, dia):
-        super().__init__(f"El técnico ya tiene {MAX_OTS_POR_TECNICO_POR_DIA} órdenes de trabajo el {dia:%d/%m/%Y}")
+    def __init__(self, dia, es_lider: bool = True):
+        quien = "El técnico líder" if es_lider else "Un técnico de apoyo de la cuadrilla"
+        super().__init__(f"{quien} ya tiene {MAX_OTS_POR_TECNICO_POR_DIA} órdenes de trabajo el {dia:%d/%m/%Y}")
+
+
+class CuadrillaInvalida(Exception):
+    pass
 
 
 @dataclass
@@ -86,7 +91,11 @@ def crear_ot(
     repositorio_ubicaciones: RepositorioUbicacionesTecnicas,
     repositorio_tecnicos: RepositorioTecnicos,
     repositorio_supervisores: RepositorioSupervisores,
+    tecnicos_apoyo_ids: list[UUID] | None = None,
 ) -> OrdenDeTrabajo:
+    """tecnico_asignado_id es el líder de la cuadrilla y tecnicos_apoyo_ids el resto (puede quedar vacía).
+    El máximo de 4 técnicos por cuadrilla lo controla la app, no el backend"""
+    tecnicos_apoyo_ids = list(tecnicos_apoyo_ids or [])
     if not 1 <= prioridad <= 4:
         raise PrioridadInvalida()
     if fecha_fin_planif < fecha_inic_planif:
@@ -102,10 +111,17 @@ def crear_ot(
         tecnico_asignado_id, supervisor_usuario_id
     ):
         raise TecnicoFueraDeGrupo()
-    # para no sobrecargar a una persona en un mismo día
+    if tecnico_asignado_id in tecnicos_apoyo_ids:
+        raise CuadrillaInvalida("El líder no puede ser también técnico de apoyo")
+    if len(set(tecnicos_apoyo_ids)) != len(tecnicos_apoyo_ids):
+        raise CuadrillaInvalida("Un técnico de apoyo está repetido en la cuadrilla")
+    if not all(repositorio_tecnicos.pertenece_a_supervisor(t, supervisor_usuario_id) for t in tecnicos_apoyo_ids):
+        raise TecnicoFueraDeGrupo()
+    # para no sobrecargar a una persona en un mismo día; cuenta para cada miembro de la cuadrilla
     dia = fecha_inic_planif.date()
-    if len(repositorio_ots.listar_por_tecnico(tecnico_asignado_id, dia)) >= MAX_OTS_POR_TECNICO_POR_DIA:
-        raise DemasiadasOTs(dia)
+    for tecnico_id in [tecnico_asignado_id, *tecnicos_apoyo_ids]:
+        if len(repositorio_ots.listar_por_tecnico(tecnico_id, dia)) >= MAX_OTS_POR_TECNICO_POR_DIA:
+            raise DemasiadasOTs(dia, es_lider=tecnico_id == tecnico_asignado_id)
 
     ot_id = uuid4()
     pasos_seguridad = [
@@ -143,5 +159,6 @@ def crear_ot(
         fecha_inic_planif=fecha_inic_planif,
         fecha_fin_planif=fecha_fin_planif,
         pasos=pasos_seguridad + pasos_supervisor,
+        tecnicos_apoyo_ids=tecnicos_apoyo_ids,
     )
     return repositorio_ots.crear(ot)

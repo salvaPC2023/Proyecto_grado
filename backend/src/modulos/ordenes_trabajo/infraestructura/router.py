@@ -15,11 +15,11 @@ from src.modulos.acceso_roles.infraestructura.repositorio_usuarios import Reposi
 from src.modulos.ubicaciones_tecnicas.infraestructura.repositorio_ubicaciones_tecnicas import RepositorioUbicacionesTecnicasSQL
 from src.modulos.ubicaciones_tecnicas.infraestructura.router import UbicacionOut, a_ubicacion_out
 
-from ..aplicacion.crear_ot import DemasiadasOTs, DescripcionDePasoInvalida, FechasInvalidas, HorasInvalidas, PasoSolicitado, PrioridadInvalida, SinPasoPM01, SupervisorNoEncontrado, TecnicoFueraDeGrupo, UbicacionNoEncontrada, crear_ot
+from ..aplicacion.crear_ot import CuadrillaInvalida, DemasiadasOTs, DescripcionDePasoInvalida, FechasInvalidas, HorasInvalidas, PasoSolicitado, PrioridadInvalida, SinPasoPM01, SupervisorNoEncontrado, TecnicoFueraDeGrupo, UbicacionNoEncontrada, crear_ot
 from ..aplicacion.exportar_ots import RangoInvalido, exportar_ots
 from ..aplicacion.listar_ots_supervisor import listar_ots_supervisor
 from ..aplicacion.listar_ots_tecnico import listar_ots_tecnico
-from ..aplicacion.registrar_cierre_paso import CierreAnticipado, DescripcionMuyLarga, DescripcionVacia, FechaCierreFutura, OTVencida, OTYaCerrada, PasoNoEncontrado, PasoNoRegistrable, PasoYaCerrado, TiempoInvalido, registrar_cierre_paso
+from ..aplicacion.registrar_cierre_paso import CierreAnticipado, DescripcionMuyLarga, DescripcionVacia, FechaCierreFutura, OTVencida, OTYaCerrada, PasoNoEncontrado, PasoNoRegistrable, PasoYaCerrado, SoloElLiderCierra, TiempoInvalido, registrar_cierre_paso
 from ..aplicacion.ver_detalle_ot import OTNoEncontrada, SinAccesoAOT, ver_detalle_ot
 from ..dominio.modelos import CierrePaso, ClaveControl, EstatusOT, OrdenDeTrabajo, ResultadoTrabajo, TipoOrden
 from .excel_ots import EncabezadoReporte, generar_excel
@@ -38,12 +38,13 @@ class CrearOTRequest(BaseModel):
     titulo: str = Field(min_length=1, max_length=150)
     tipo_de_orden: TipoOrden
     ubicacion_tecnica_id: UUID
-    tecnico_asignado_id: UUID
+    tecnico_asignado_id: UUID  # el líder de la cuadrilla
     prioridad: int
     estatus_equipo: bool
     fecha_inic_planif: datetime
     fecha_fin_planif: datetime
     pasos: list[PasoIn]
+    tecnicos_apoyo_ids: list[UUID] = Field(default_factory=list)  # el resto de la cuadrilla
 
     @field_validator("fecha_inic_planif", "fecha_fin_planif")
     @classmethod
@@ -104,6 +105,8 @@ class PasoOut(BaseModel):
 
 
 class TecnicoDeOtOut(BaseModel):
+    id: UUID | None = None
+    usuario_id: UUID | None = None  # la app lo compara con la sesión para saber si el técnico es el líder
     nombre: str
     profesion: Profesion
 
@@ -122,7 +125,8 @@ class OrdenDeTrabajoOut(BaseModel):
     fecha_fin_planif: datetime
     fecha_cierre: datetime | None
     ubicacion: UbicacionOut | None
-    tecnico: TecnicoDeOtOut | None = None
+    tecnico: TecnicoDeOtOut | None = None  # el líder de la cuadrilla
+    tecnicos_apoyo: list[TecnicoDeOtOut] = []
     pasos: list[PasoOut]
 
 
@@ -132,7 +136,7 @@ def tecnico_de_ot(tecnico_id: UUID, db: Session) -> TecnicoDeOtOut | None:
     if usuario is None:
         return None
     nombre = " ".join(p for p in (usuario.nombre, usuario.apellido_paterno, usuario.apellido_materno) if p)
-    return TecnicoDeOtOut(nombre=nombre, profesion=tecnico.profesion)
+    return TecnicoDeOtOut(id=tecnico.id, usuario_id=tecnico.usuario_id, nombre=nombre, profesion=tecnico.profesion)
 
 
 def a_ot_out(ot: OrdenDeTrabajo, ubicacion, db: Session) -> OrdenDeTrabajoOut:
@@ -151,6 +155,7 @@ def a_ot_out(ot: OrdenDeTrabajo, ubicacion, db: Session) -> OrdenDeTrabajoOut:
         fecha_cierre=ot.fecha_cierre,
         ubicacion=a_ubicacion_out(ubicacion) if ubicacion else None,
         tecnico=tecnico_de_ot(ot.tecnico_asignado_id, db),
+        tecnicos_apoyo=[t for t in (tecnico_de_ot(i, db) for i in ot.tecnicos_apoyo_ids) if t is not None],
         pasos=[PasoOut(id=p.id, numero_paso=p.numero_paso, descripcion=p.descripcion, clave_control=p.clave_control, horas_planificadas=p.horas_planificadas, cierre=a_cierre_out(p.cierre)) for p in ot.pasos],
     )
 
@@ -174,6 +179,7 @@ def crear_ot_endpoint(datos: CrearOTRequest, db: Session = Depends(get_db), actu
             repositorio_ubicaciones=repositorio_ubicaciones,
             repositorio_tecnicos=RepositorioTecnicosSQL(db),
             repositorio_supervisores=RepositorioSupervisoresSQL(db),
+            tecnicos_apoyo_ids=datos.tecnicos_apoyo_ids,
         )
     except SupervisorNoEncontrado:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Solo un supervisor registrado puede crear órdenes de trabajo")
@@ -183,7 +189,7 @@ def crear_ot_endpoint(datos: CrearOTRequest, db: Session = Depends(get_db), actu
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="La fecha de fin no puede ser anterior a la de inicio")
     except SinPasoPM01:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Se requiere al menos un paso PM01")
-    except (HorasInvalidas, DescripcionDePasoInvalida, DemasiadasOTs) as error:
+    except (HorasInvalidas, DescripcionDePasoInvalida, DemasiadasOTs, CuadrillaInvalida) as error:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error))
     except UbicacionNoEncontrada:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ubicación técnica no encontrada")
@@ -283,6 +289,8 @@ def registrar_cierre_endpoint(ot_id: UUID, paso_id: UUID, datos: CierreIn, db: S
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="El paso no pertenece a esta orden de trabajo")
     except SinAccesoAOT:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No tienes acceso a esta orden de trabajo")
+    except SoloElLiderCierra:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Solo el líder de la cuadrilla registra los cierres de esta OT")
     except OTYaCerrada:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="La orden de trabajo ya está cerrada")
     except PasoYaCerrado:

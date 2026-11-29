@@ -68,3 +68,12 @@ def test_ver_el_detalle_no_cambia_el_estado(escenario):
     ver_detalle_ot(ot.id, TECNICO.usuario_id, "tecnico", repositorio_ots, repositorio_tecnicos)
 
     assert repositorio_ots.obtener_por_id(ot.id).estatus == "asignada"
+
+
+def test_un_tecnico_de_apoyo_de_la_cuadrilla_ve_la_ot(escenario):
+    ot, repositorio_ots, repositorio_tecnicos = escenario
+    ot.tecnicos_apoyo_ids = [OTRO_TECNICO.id]
+
+    resultado = ver_detalle_ot(ot.id, OTRO_TECNICO.usuario_id, "tecnico", repositorio_ots, repositorio_tecnicos)
+
+    assert resultado.id == ot.id

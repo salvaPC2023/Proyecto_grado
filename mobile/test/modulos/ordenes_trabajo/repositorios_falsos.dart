@@ -1,4 +1,5 @@
 import 'package:maintenance_app/dominio/errores.dart';
+import 'package:maintenance_app/dominio/modelos/descripcion_estandarizada.dart';
 import 'package:maintenance_app/dominio/modelos/orden_trabajo.dart';
 import 'package:maintenance_app/dominio/repositorios/repositorio_estandarizacion.dart';
 import 'package:maintenance_app/dominio/repositorios/repositorio_ordenes_trabajo.dart';
@@ -7,13 +8,18 @@ import 'package:maintenance_app/dominio/repositorios/repositorio_ordenes_trabajo
 
 /// Devuelve el texto en mayúsculas, para distinguirlo del original sin llamar a OpenAI
 class RepositorioEstandarizacionFalso implements RepositorioEstandarizacion {
-  RepositorioEstandarizacionFalso({this.error});
+  RepositorioEstandarizacionFalso({this.error, this.advertencias = const []});
   final ErrorDeAplicacion? error;
+  final List<String> advertencias;
+  String? otIdRecibido;
+  String? pasoIdRecibido;
 
   @override
-  Future<String> estandarizar(String texto) async {
+  Future<DescripcionEstandarizada> estandarizar(String texto, {String? otId, String? pasoId}) async {
+    otIdRecibido = otId;
+    pasoIdRecibido = pasoId;
     if (error != null) throw error!;
-    return texto.toUpperCase();
+    return DescripcionEstandarizada(texto: texto.toUpperCase(), advertencias: advertencias);
   }
 }
 
@@ -45,6 +51,8 @@ OrdenTrabajo crearOt({
   String tecnicoId = 't1',
   List<PasoOt>? pasos,
   DateTime? fechaCierre,
+  TecnicoDeOt tecnico = const TecnicoDeOt(nombre: 'Luis Quispe Mamani', profesion: 'electrico'),
+  List<TecnicoDeOt> tecnicosApoyo = const [],
 }) {
   return OrdenTrabajo(
     id: id,
@@ -58,7 +66,8 @@ OrdenTrabajo crearOt({
     fechaFinPlanif: DateTime(2026, 10, 5, 12),
     fechaCierre: fechaCierre,
     ubicacion: ubicacionTransformador,
-    tecnico: const TecnicoDeOt(nombre: 'Luis Quispe Mamani', profesion: 'electrico'),
+    tecnico: tecnico,
+    tecnicosApoyo: tecnicosApoyo,
     pasos: pasos ??
         const [
           PasoOt(id: 'p1', numeroPaso: null, descripcion: 'Usar EPP', claveControl: 'PMNN'),
@@ -91,6 +100,7 @@ class RepositorioOrdenesTrabajoFalso implements RepositorioOrdenesTrabajo {
   DateTime? horaDelCierre;
   // se puede cambiar durante el test para simular que vuelve la señal
   ErrorDeAplicacion? errorAlCerrarActual;
+  List<String>? apoyoCreado; // los técnicos de apoyo de la última OT creada
 
   @override
   Future<List<UbicacionTecnica>> listarUbicaciones() async {
@@ -104,6 +114,7 @@ class RepositorioOrdenesTrabajoFalso implements RepositorioOrdenesTrabajo {
     required String tipoDeOrden,
     required String ubicacionTecnicaId,
     required String tecnicoAsignadoId,
+    List<String> tecnicosApoyoIds = const [],
     required int prioridad,
     required bool estatusEquipo,
     required DateTime fechaInicPlanif,
@@ -111,6 +122,7 @@ class RepositorioOrdenesTrabajoFalso implements RepositorioOrdenesTrabajo {
     required List<PasoNuevo> pasos,
   }) async {
     tituloCreado = titulo;
+    apoyoCreado = tecnicosApoyoIds;
     return crearOt(titulo: titulo);
   }
 

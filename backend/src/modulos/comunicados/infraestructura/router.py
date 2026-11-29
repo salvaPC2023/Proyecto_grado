@@ -21,10 +21,6 @@ from ..aplicacion.gestionar_comunicados import (
 )
 from ..dominio.imagenes import TAMANO_MAXIMO
 from ..dominio.modelos import Categoria, Comunicado
-from src.compartido.configuracion import settings
-
-from ..dominio.puertos import AlmacenImagenes
-from .almacen_disco import AlmacenImagenesDisco
 from .almacen_postgres import AlmacenImagenesPostgres
 from .repositorio_comunicados import RepositorioComunicadosSQL
 
@@ -94,11 +90,6 @@ def _avisar_al_destinatario(comunicado: Comunicado, nombres: _Nombres, db: Sessi
         registro.exception("No se pudo notificar el comunicado personal")
 
 
-def _almacen(db: Session) -> AlmacenImagenes:
-    """En la PC las imágenes van a una carpeta; en un servidor sin disco persistente, a la base de datos"""
-    return AlmacenImagenesPostgres(db) if settings.comunicados_almacen == "postgres" else AlmacenImagenesDisco()
-
-
 def _error(codigo: int, detalle: str) -> HTTPException:
     return HTTPException(status_code=codigo, detail=detalle)
 
@@ -119,7 +110,7 @@ async def publicar_comunicado_endpoint(
     try:
         comunicado = publicar_comunicado(
             actual.id, titulo, categoria, fecha_expiracion,
-            RepositorioComunicadosSQL(db), RepositorioSupervisoresSQL(db), RepositorioTecnicosSQL(db), _almacen(db),
+            RepositorioComunicadosSQL(db), RepositorioSupervisoresSQL(db), RepositorioTecnicosSQL(db), AlmacenImagenesPostgres(db),
             ahora=datetime.now(), texto=texto, imagen=contenido, tecnico_id=tecnico_id,
         )
     except SupervisorSinGrupo:
@@ -151,7 +142,7 @@ def listar_comunicados_endpoint(db: Session = Depends(get_db), actual: UsuarioAu
 @router_comunicados.delete("/{comunicado_id}", status_code=status.HTTP_204_NO_CONTENT)
 def retirar_comunicado_endpoint(comunicado_id: UUID, db: Session = Depends(get_db), actual: UsuarioAutenticado = Depends(requerir_supervisor)):
     try:
-        retirar_comunicado(comunicado_id, actual.id, RepositorioComunicadosSQL(db), RepositorioSupervisoresSQL(db), _almacen(db))
+        retirar_comunicado(comunicado_id, actual.id, RepositorioComunicadosSQL(db), RepositorioSupervisoresSQL(db), AlmacenImagenesPostgres(db))
     except ComunicadoNoEncontrado:
         raise _error(status.HTTP_404_NOT_FOUND, "Comunicado no encontrado")
     except NoEsElAutor:
@@ -164,7 +155,7 @@ def ver_imagen_endpoint(comunicado_id: UUID, db: Session = Depends(get_db), actu
     try:
         contenido, extension = obtener_imagen(
             comunicado_id, actual.id, actual.rol,
-            RepositorioComunicadosSQL(db), RepositorioSupervisoresSQL(db), RepositorioTecnicosSQL(db), _almacen(db),
+            RepositorioComunicadosSQL(db), RepositorioSupervisoresSQL(db), RepositorioTecnicosSQL(db), AlmacenImagenesPostgres(db),
         )
     except ComunicadoNoEncontrado:
         raise _error(status.HTTP_404_NOT_FOUND, "Imagen no encontrada")

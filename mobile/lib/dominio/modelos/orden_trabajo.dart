@@ -3,6 +3,9 @@ const maxHorasPorPaso = 12.0; // planificadas por el supervisor o trabajadas por
 const maxDescripcionPaso = 500; // descripción de un paso de la OT
 const maxDescripcionRedactada = 2000; // lo que escribe el técnico; también es el máximo para estandarizar
 const maxDescripcionCierre = 4000; // el texto estandarizado puede quedar algo más largo
+// pedido de la segunda institución (29/11/2026): la cuadrilla es el líder más hasta 3 técnicos de apoyo.
+// Solo lo limita la app; el backend acepta cualquier cantidad
+const maxTecnicosCuadrilla = 4;
 
 class UbicacionTecnica {
   const UbicacionTecnica({
@@ -72,12 +75,14 @@ class PasoOt {
   bool get cerrado => cierre != null;
 }
 
-/// Técnico asignado, tal como se muestra en el cuadro "Coordinación" del detalle
+/// Un técnico de la cuadrilla, tal como se muestra en el cuadro "Coordinación" del detalle
 class TecnicoDeOt {
-  const TecnicoDeOt({required this.nombre, required this.profesion});
+  const TecnicoDeOt({required this.nombre, required this.profesion, this.id, this.usuarioId});
 
   final String nombre;
   final String profesion;
+  final String? id;
+  final String? usuarioId; // se compara con la sesión para saber si el técnico conectado es el líder
 }
 
 class OrdenTrabajo {
@@ -94,6 +99,7 @@ class OrdenTrabajo {
     required this.pasos,
     this.ubicacion,
     this.tecnico,
+    this.tecnicosApoyo = const [],
     this.fechaCierre,
   });
 
@@ -108,8 +114,16 @@ class OrdenTrabajo {
   final DateTime fechaFinPlanif;
   final DateTime? fechaCierre;
   final UbicacionTecnica? ubicacion;
-  final TecnicoDeOt? tecnico; // puede faltar en una OT guardada en el celular antes de este cambio
+  final TecnicoDeOt? tecnico; // el líder de la cuadrilla; puede faltar en una OT guardada antes de este cambio
+  final List<TecnicoDeOt> tecnicosApoyo; // el resto de la cuadrilla: ven la OT pero no la cierran
   final List<PasoOt> pasos;
+
+  List<TecnicoDeOt> get cuadrilla => [?tecnico, ...tecnicosApoyo];
+
+  /// Solo el líder cierra los pasos. Si falta el dato (una OT guardada en el celular antes de la cuadrilla,
+  /// o la sesión todavía sin perfil) se deja cerrar, como antes, y el backend decide
+  bool esLider(String usuarioId) =>
+      usuarioId.isEmpty || tecnico?.usuarioId == null || tecnico!.usuarioId == usuarioId;
 
   double get horasPlanificadas => pasos
       .where((p) => p.esPm01)

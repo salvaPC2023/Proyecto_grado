@@ -17,8 +17,8 @@ from .importar_ots import importar_ots
 HORARIO_POR_DEFECTO = (time(7), time(15))
 AYUDA_PERSONAL = "Personal lleva los encabezados: Nombre Completo, Grupo Planificador, Supervisor."
 AYUDA_UBICACIONES = "Ubicaciones Técnicas lleva: Sector, Subsector, Sistema, Subsistema."
-AYUDA_OTS = ("Órdenes de trabajo lleva: OT, Título, Tipo, Ubicación Técnica, Técnico, Prioridad, Inicio, Fin, "
-             "Equipo en Funcionamiento, Clave, Descripción del Paso, Horas.")
+AYUDA_OTS = ("Órdenes de trabajo lleva: OT, Título, Tipo, Ubicación Técnica, Técnico Líder, Técnicos de Apoyo, "
+             "Prioridad, Inicio, Fin, Equipo en Funcionamiento, Clave, Descripción del Paso, Horas.")
 
 
 class SupervisorSinGrupo(Exception):

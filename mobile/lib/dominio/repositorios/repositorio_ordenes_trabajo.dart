@@ -7,7 +7,8 @@ abstract interface class RepositorioOrdenesTrabajo {
     required String titulo,
     required String tipoDeOrden,
     required String ubicacionTecnicaId,
-    required String tecnicoAsignadoId,
+    required String tecnicoAsignadoId, // el líder de la cuadrilla
+    List<String> tecnicosApoyoIds = const [],
     required int prioridad,
     required bool estatusEquipo,
     required DateTime fechaInicPlanif,

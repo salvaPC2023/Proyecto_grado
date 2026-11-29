@@ -34,7 +34,7 @@ class FilaOT:
     titulo: str
     tipo: str
     ubicacion: str  # los niveles separados por " / ", como se muestran en la app y en el Excel exportado
-    tecnico: str
+    tecnico: str  # el líder de la cuadrilla
     prioridad: str
     inicio: str
     fin: str
@@ -42,6 +42,7 @@ class FilaOT:
     clave: str
     descripcion_paso: str
     horas: str
+    tecnicos_apoyo: str = ""  # el resto de la cuadrilla, separados por coma
 
 
 @dataclass

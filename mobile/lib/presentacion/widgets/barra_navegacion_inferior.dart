@@ -106,11 +106,12 @@ class BarraNavegacionInferior extends ConsumerWidget {
                       onTap: () => _irA(context, const PantallaNuevaOt()),
                     ),
                   // el supervisor importa y exporta a Excel; para el técnico todavía no hace nada
-                  _ItemNav(
-                    icono: esSupervisor ? Icons.table_chart_outlined : Icons.assignment_outlined,
-                    activo: activo == (esSupervisor ? SeccionNav.excel : SeccionNav.ordenesTrabajo),
-                    onTap: esSupervisor ? () => _irA(context, const PantallaExcel()) : () {},
-                  ),
+                  if (esSupervisor)
+                    _ItemNav(
+                      icono: Icons.table_chart_outlined,
+                      activo: activo == SeccionNav.excel,
+                      onTap: () => _irA(context, const PantallaExcel()),
+                    ),
                   if (esSupervisor)
                     _ItemNav(
                       icono: Icons.groups_outlined,

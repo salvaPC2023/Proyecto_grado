@@ -222,43 +222,25 @@ class _TarjetaTecnico extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: colores.fondo,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  _iniciales(tecnico.nombre, tecnico.apellidoPaterno),
-                  style: TextStyle(
-                    color: colores.texto,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+          // observación de la defensa interna: el punto verde parecía "conectado"; el estado de la
+          // cuenta ya se muestra con la etiqueta junto al nombre
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: colores.fondo,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 2),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              _iniciales(tecnico.nombre, tecnico.apellidoPaterno),
+              style: TextStyle(
+                color: colores.texto,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
               ),
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    color: tecnico.activo
-                        ? const Color(0xFF10B981)
-                        : const Color(0xFFCBD5E1),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -320,7 +302,7 @@ class _ChipEstado extends StatelessWidget {
         ),
       ),
       child: Text(
-        activo ? 'Activo' : 'Inactivo',
+        activo ? 'Cuenta activa' : 'Cuenta inactiva',
         style: TextStyle(
           color: activo ? const Color(0xFF059669) : ColoresApp.textoPlaceholder,
           fontSize: 10,

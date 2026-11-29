@@ -33,6 +33,8 @@ class _PantallaCierrePasoState extends ConsumerState<PantallaCierrePaso> {
   bool _estandarizado = false;
   String? _errorEstandarizacion;
   bool _sinConexion = false;
+  // incoherencias con la OT que encontró el modelo; el técnico decide si corrige su descripción
+  List<String> _advertencias = const [];
 
   @override
   void dispose() {
@@ -69,11 +71,15 @@ class _PantallaCierrePasoState extends ConsumerState<PantallaCierrePaso> {
       _errorEstandarizacion = null;
       _sinConexion = false;
     });
-    final resultado = await ref.read(estandarizacionViewModelProvider.notifier).estandarizar(descripcion);
+    // con la OT y el paso, el modelo revisa que la descripción sea coherente con la tarea y sus pasos
+    final resultado = await ref
+        .read(estandarizacionViewModelProvider.notifier)
+        .estandarizar(descripcion, otId: widget.otId, pasoId: widget.paso.id);
     if (!mounted) return;
     if (resultado != null) {
       setState(() {
-        _controladorRevision.text = resultado;
+        _controladorRevision.text = resultado.texto;
+        _advertencias = resultado.advertencias;
         _estandarizado = true;
         _revisando = true;
       });
@@ -93,6 +99,7 @@ class _PantallaCierrePasoState extends ConsumerState<PantallaCierrePaso> {
   void _continuarConOriginal() {
     setState(() {
       _controladorRevision.text = _controladorDescripcion.text.trim();
+      _advertencias = const [];
       _estandarizado = false;
       _errorEstandarizacion = null;
       _revisando = true;
@@ -101,7 +108,10 @@ class _PantallaCierrePasoState extends ConsumerState<PantallaCierrePaso> {
 
   void _volverARedactar() {
     ref.read(estandarizacionViewModelProvider.notifier).reiniciar();
-    setState(() => _revisando = false);
+    setState(() {
+      _revisando = false;
+      _advertencias = const [];
+    });
   }
 
   Future<void> _registrar() async {
@@ -222,6 +232,7 @@ class _PantallaCierrePasoState extends ConsumerState<PantallaCierrePaso> {
                         ],
                       ),
                     ),
+                  if (_revisando && _advertencias.isNotEmpty) _AvisoCoherencia(advertencias: _advertencias),
                   if (_revisando)
                     _Tarjeta(
                       child: Column(
@@ -330,6 +341,54 @@ class _Etiqueta extends StatelessWidget {
           fontWeight: FontWeight.w700,
           letterSpacing: 0.6,
         ),
+      ),
+    );
+  }
+}
+
+
+/// Las incoherencias con la OT que encontró el modelo: no bloquean el cierre, pero piden revisar
+class _AvisoCoherencia extends StatelessWidget {
+  const _AvisoCoherencia({required this.advertencias});
+  final List<String> advertencias;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFFCD34D)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, color: Color(0xFFB45309)),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Revisa tu descripción: no parece coherente con la OT',
+                  style: TextStyle(color: Color(0xFF92400E), fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final advertencia in advertencias)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text('• $advertencia', style: const TextStyle(color: Color(0xFF78350F), fontSize: 13)),
+            ),
+          const SizedBox(height: 4),
+          const Text(
+            'Puedes corregirla con "Volver a redactar" o registrar el cierre así si es correcta.',
+            style: TextStyle(color: Color(0xFF92400E), fontSize: 12),
+          ),
+        ],
       ),
     );
   }

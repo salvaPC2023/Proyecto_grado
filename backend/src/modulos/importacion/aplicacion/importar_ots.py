@@ -1,7 +1,8 @@
+import re
 from uuid import UUID
 
 from src.modulos.acceso_roles.dominio.puertos import RepositorioSupervisores, RepositorioTecnicos, RepositorioUsuarios
-from src.modulos.ordenes_trabajo.aplicacion.crear_ot import DemasiadasOTs, DescripcionDePasoInvalida, FechasInvalidas, HorasInvalidas, PasoSolicitado, PrioridadInvalida, SinPasoPM01, crear_ot
+from src.modulos.ordenes_trabajo.aplicacion.crear_ot import CuadrillaInvalida, DemasiadasOTs, DescripcionDePasoInvalida, FechasInvalidas, HorasInvalidas, PasoSolicitado, PrioridadInvalida, SinPasoPM01, crear_ot
 from src.modulos.ordenes_trabajo.dominio.puertos import RepositorioOrdenesTrabajo
 from src.modulos.ubicaciones_tecnicas.dominio.puertos import RepositorioUbicacionesTecnicas
 
@@ -80,7 +81,13 @@ def importar_ots(
                 raise OTInvalida(primera.fila, f"Ubicación técnica no registrada: {primera.ubicacion or 'vacía'}")
             tecnico_id = tecnicos.get(normalizar(primera.tecnico))
             if tecnico_id is None:
-                raise OTInvalida(primera.fila, f"{primera.tecnico or 'El técnico'} no es un técnico de tu grupo")
+                raise OTInvalida(primera.fila, f"{primera.tecnico or 'El técnico líder'} no es un técnico de tu grupo")
+            apoyo_ids = []
+            for nombre in (n.strip() for n in re.split(r"[,;\n]", primera.tecnicos_apoyo) if n.strip()):
+                apoyo_id = tecnicos.get(normalizar(nombre))
+                if apoyo_id is None:
+                    raise OTInvalida(primera.fila, f"{nombre} no es un técnico de tu grupo")
+                apoyo_ids.append(apoyo_id)
             prioridad = numero_de(primera.prioridad)
             if prioridad is None or prioridad != int(prioridad):
                 raise OTInvalida(primera.fila, f"La prioridad debe ser un número del 1 al 4, no {primera.prioridad or 'vacía'}")
@@ -106,7 +113,7 @@ def importar_ots(
                 fecha_inic_planif=inicio, fecha_fin_planif=fin, pasos=pasos,
                 supervisor_usuario_id=supervisor_usuario_id, repositorio_ots=repositorio_ots,
                 repositorio_ubicaciones=repositorio_ubicaciones, repositorio_tecnicos=repositorio_tecnicos,
-                repositorio_supervisores=repositorio_supervisores,
+                repositorio_supervisores=repositorio_supervisores, tecnicos_apoyo_ids=apoyo_ids,
             )
             resultado.ots_creadas += 1
         except OTInvalida as error:
@@ -114,7 +121,7 @@ def importar_ots(
         # las mismas reglas que al crear la OT en la app
         except SinPasoPM01:
             resultado.errores.append(Aviso(primera.fila, dato, "Se requiere al menos un paso PM01"))
-        except (HorasInvalidas, DescripcionDePasoInvalida, DemasiadasOTs) as error:
+        except (HorasInvalidas, DescripcionDePasoInvalida, DemasiadasOTs, CuadrillaInvalida) as error:
             resultado.errores.append(Aviso(primera.fila, dato, str(error)))
         except PrioridadInvalida:
             resultado.errores.append(Aviso(primera.fila, dato, "La prioridad debe estar entre 1 y 4"))

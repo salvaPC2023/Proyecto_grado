@@ -65,3 +65,31 @@ def test_lee_cada_numero_con_su_unidad():
     assert mediciones_de("estator 45 °C, cables 30 grados, acople 28db, agua 35") == {
         ("45", "°C"), ("30", "°C"), ("28", "dB"), ("35", None),
     }
+
+
+# --- código de equipo (versión 4.2 del prompt, 29/11/2026) ---
+
+from src.modulos.estandarizacion.dominio.codigos import codigos_de, reponer_codigos  # noqa: E402
+
+
+def test_repone_el_codigo_que_el_modelo_quito_del_equipo():
+    # caso real de la evaluación: el modelo cambió "TE-05" por el nombre del equipo de la OT
+    resultado = reponer_codigos("TE-05: cambio de correa", "Equipo intervenido: Ventilador de la torre\n\nActividades realizadas:\n- Se cambió la correa")
+
+    assert resultado.startswith("Equipo intervenido: Ventilador de la torre TE-05\n")
+
+
+def test_si_el_modelo_no_puso_equipo_intervenido_se_agrega_con_el_codigo():
+    resultado = reponer_codigos("rev TE01 ok", "Observaciones: Sin novedad")
+
+    assert resultado == "Equipo intervenido: TE01\n\nObservaciones: Sin novedad"
+
+
+def test_no_toca_el_texto_si_el_codigo_ya_esta_aunque_cambie_el_guion():
+    texto = "Equipo intervenido: Torre TE-01\n\nObservaciones: Sin novedad"
+
+    assert reponer_codigos("rev TE01 ok", texto) == texto
+
+
+def test_las_mediciones_no_se_confunden_con_codigos():
+    assert codigos_de("estator 45C vibracion 28db fase R 12 A, contactor K1") == {"K1": "K1"}

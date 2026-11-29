@@ -64,7 +64,11 @@ class _PantallaOtsGrupoState extends ConsumerState<PantallaOtsGrupo> {
                 ),
                 data: (ots) {
                   final visibles = ots
-                      .where((ot) => _tecnicoId == null || ot.tecnicoAsignadoId == _tecnicoId)
+                      // el técnico elegido como líder o como apoyo de la cuadrilla
+                      .where((ot) =>
+                          _tecnicoId == null ||
+                          ot.tecnicoAsignadoId == _tecnicoId ||
+                          ot.tecnicosApoyo.any((t) => t.id == _tecnicoId))
                       .toList();
                   if (visibles.isEmpty) {
                     return RefreshIndicator(
@@ -90,7 +94,7 @@ class _PantallaOtsGrupoState extends ConsumerState<PantallaOtsGrupo> {
                       separatorBuilder: (_, _) => const SizedBox(height: 14),
                       itemBuilder: (_, i) => TarjetaOt(
                         ot: visibles[i],
-                        nombreTecnico: nombres[visibles[i].tecnicoAsignadoId] ?? 'Técnico',
+                        nombreTecnico: nombreDeCuadrilla(visibles[i], nombres[visibles[i].tecnicoAsignadoId]),
                         onTap: () => _abrirDetalle(visibles[i].id),
                       ),
                     ),

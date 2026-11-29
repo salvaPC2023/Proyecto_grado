@@ -20,7 +20,8 @@ class PantallaDetalleOt extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final estado = ref.watch(detalleOtProvider(otId));
-    final esTecnico = !(ref.watch(sesionProvider)?.esSupervisor ?? false);
+    final sesion = ref.watch(sesionProvider);
+    final esTecnico = !(sesion?.esSupervisor ?? false);
     // pasos cerrados en el celular que todavía no llegaron al servidor
     final pendientesDeEnvio = {
       for (final c in ref.watch(misCierresEnColaProvider)) if (c.otId == otId && !c.rechazado) c.pasoId,
@@ -52,6 +53,11 @@ class PantallaDetalleOt extends ConsumerWidget {
                       const SizedBox(height: 14),
                       _Coordinacion(ot: ot),
                       const SizedBox(height: 14),
+                      // un técnico de apoyo ve la OT completa, pero los pasos los cierra el líder
+                      if (esTecnico && !ot.esLider(sesion?.id ?? '')) ...[
+                        _AvisoApoyo(lider: ot.tecnico?.nombre),
+                        const SizedBox(height: 14),
+                      ],
                       if (ot.pm01Total > 0) ...[
                         _AvancePm01(cerrados: ot.pm01Cerrados, total: ot.pm01Total),
                         const SizedBox(height: 14),
@@ -72,6 +78,7 @@ class PantallaDetalleOt extends ConsumerWidget {
                           paso: paso,
                           pendienteDeEnvio: pendientesDeEnvio.contains(paso.id),
                           puedeCerrar: esTecnico &&
+                              ot.esLider(sesion?.id ?? '') &&
                               paso.esPm01 &&
                               !paso.cerrado &&
                               !pendientesDeEnvio.contains(paso.id) &&
@@ -202,14 +209,18 @@ class _Coordinacion extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          if (tecnico != null) ...[
-            _Dato(icono: Icons.person_outline, etiqueta: 'Técnico', valor: tecnico.nombre),
+          if (tecnico != null)
             _Dato(
-              icono: Icons.engineering_outlined,
-              etiqueta: 'Ocupación',
-              valor: nombresProfesion[tecnico.profesion] ?? tecnico.profesion,
+              icono: Icons.person_outline,
+              etiqueta: 'Técnico líder',
+              valor: '${tecnico.nombre} (${nombresProfesion[tecnico.profesion] ?? tecnico.profesion})',
             ),
-          ],
+          for (final apoyo in ot.tecnicosApoyo)
+            _Dato(
+              icono: Icons.group_outlined,
+              etiqueta: 'Apoyo',
+              valor: '${apoyo.nombre} (${nombresProfesion[apoyo.profesion] ?? apoyo.profesion})',
+            ),
           _Dato(
             icono: Icons.power_settings_new,
             etiqueta: 'Estado del equipo',
@@ -219,6 +230,36 @@ class _Coordinacion extends StatelessWidget {
             icono: Icons.schedule,
             etiqueta: 'Horas planificadas',
             valor: formatoHoras(ot.horasPlanificadas),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AvisoApoyo extends StatelessWidget {
+  const _AvisoApoyo({required this.lider});
+  final String? lider;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFBFDBFE)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.groups_outlined, color: ColoresApp.principal),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Eres técnico de apoyo en esta OT. Los pasos los cierra el líder'
+              '${lider == null ? '' : ', $lider'}.',
+              style: const TextStyle(color: ColoresApp.textoOscuro, fontSize: 13),
+            ),
           ),
         ],
       ),

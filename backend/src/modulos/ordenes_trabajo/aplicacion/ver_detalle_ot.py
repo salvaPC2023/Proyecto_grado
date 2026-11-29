@@ -21,7 +21,8 @@ def ver_detalle_ot(ot_id: UUID, usuario_id: UUID, rol: str, repositorio_ots: Rep
 
     if rol == "tecnico":
         tecnico = repositorio_tecnicos.obtener_por_usuario_id(usuario_id)
-        if tecnico is None or ot.tecnico_asignado_id != tecnico.id:
+        # cualquier técnico de la cuadrilla ve la OT; solo el líder la cierra
+        if tecnico is None or not ot.es_de_la_cuadrilla(tecnico.id):
             raise SinAccesoAOT()
         return ot
 

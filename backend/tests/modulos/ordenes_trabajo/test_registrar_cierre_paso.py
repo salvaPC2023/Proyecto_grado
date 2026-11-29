@@ -15,6 +15,7 @@ from src.modulos.ordenes_trabajo.aplicacion.registrar_cierre_paso import (
     PasoNoEncontrado,
     PasoNoRegistrable,
     PasoYaCerrado,
+    SoloElLiderCierra,
     TiempoInvalido,
     registrar_cierre_paso,
 )
@@ -232,3 +233,19 @@ def test_no_se_registran_mas_de_12_horas_trabajadas(ot):
 def test_una_descripcion_de_mas_de_4000_caracteres_se_rechaza(ot):
     with pytest.raises(DescripcionMuyLarga):
         _cerrar(ot, ot.pasos[1], descripcion="a" * 4001)
+
+
+def test_un_tecnico_de_apoyo_de_la_cuadrilla_no_cierra_pasos(ot):
+    # pedido de la segunda institución (29/11/2026): ve la OT, pero los pasos los cierra el líder
+    ot.tecnicos_apoyo_ids = [OTRO_TECNICO.id]
+
+    with pytest.raises(SoloElLiderCierra):
+        _cerrar(ot, ot.pasos[1], usuario=OTRO_TECNICO.usuario_id)
+
+
+def test_el_lider_cierra_aunque_la_cuadrilla_tenga_apoyo(ot):
+    ot.tecnicos_apoyo_ids = [OTRO_TECNICO.id]
+
+    resultado = _cerrar(ot, ot.pasos[1])
+
+    assert resultado.pasos[1].cierre is not None

@@ -1,14 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../dominio/modelos/descripcion_estandarizada.dart';
 import '../../nucleo/di.dart';
 
-class EstandarizacionViewModel extends Notifier<AsyncValue<String?>> {
+class EstandarizacionViewModel extends Notifier<AsyncValue<DescripcionEstandarizada?>> {
   @override
-  AsyncValue<String?> build() => const AsyncValue.data(null);
+  AsyncValue<DescripcionEstandarizada?> build() => const AsyncValue.data(null);
 
-  Future<String?> estandarizar(String texto) async {
+  Future<DescripcionEstandarizada?> estandarizar(String texto, {String? otId, String? pasoId}) async {
     state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() => ref.read(repositorioEstandarizacionProvider).estandarizar(texto));
+    state = await AsyncValue.guard(
+      () => ref.read(repositorioEstandarizacionProvider).estandarizar(texto, otId: otId, pasoId: pasoId),
+    );
     return state.value;
   }
 
@@ -16,4 +19,4 @@ class EstandarizacionViewModel extends Notifier<AsyncValue<String?>> {
 }
 
 final estandarizacionViewModelProvider =
-    NotifierProvider.autoDispose<EstandarizacionViewModel, AsyncValue<String?>>(EstandarizacionViewModel.new);
+    NotifierProvider.autoDispose<EstandarizacionViewModel, AsyncValue<DescripcionEstandarizada?>>(EstandarizacionViewModel.new);

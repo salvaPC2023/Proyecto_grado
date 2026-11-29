@@ -29,6 +29,16 @@ class OrdenDeTrabajoORM(Base):
     fecha_cierre: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     pasos: Mapped[list["PasoOTORM"]] = relationship(order_by="PasoOTORM.numero_paso", cascade="all, delete-orphan", lazy="selectin")
+    apoyo: Mapped[list["ApoyoOTORM"]] = relationship(order_by="ApoyoOTORM.orden", cascade="all, delete-orphan", lazy="selectin")
+
+
+class ApoyoOTORM(Base):
+    """Técnicos de apoyo de la cuadrilla de una OT (el líder es tecnico_asignado_id)"""
+    __tablename__ = "tecnicos_apoyo_ot"
+
+    ot_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("ordenes_de_trabajo.id"), primary_key=True)
+    tecnico_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("tecnicos.id"), primary_key=True)
+    orden: Mapped[int] = mapped_column(SmallInteger)  # el orden en que el supervisor los eligió
 
 
 class PasoOTORM(Base):

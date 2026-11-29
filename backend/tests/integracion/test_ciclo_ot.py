@@ -19,8 +19,9 @@ def grupo(api):
     return {"supervisor": supervisor, "tecnico": tecnico, "sesion_tecnico": sesion_tecnico, "ubicacion": api.crear_ubicacion()}
 
 
-def crear_ot(api, grupo, pasos=None) -> dict:
+def crear_ot(api, grupo, pasos=None, apoyo=None) -> dict:
     respuesta = api.cliente.post("/api/v1/ordenes-trabajo", headers=grupo["supervisor"], json={
+        "tecnicos_apoyo_ids": apoyo or [],
         "titulo": "Cambio de rodamientos",
         "tipo_de_orden": "OE01",
         "ubicacion_tecnica_id": grupo["ubicacion"]["id"],
@@ -51,9 +52,27 @@ def test_la_ot_se_guarda_con_sus_pasos_y_los_datos_de_coordinacion(api, grupo):
 
     detalle = api.cliente.get(f"/api/v1/ordenes-trabajo/{ot['id']}", headers=grupo["supervisor"]).json()
     assert [p["numero_paso"] for p in detalle["pasos"]] == [None, None, None, 1, 2]  # 3 de seguridad, sin número
-    assert detalle["tecnico"] == {"nombre": "Carlos Mamani", "profesion": "mecanico"}
+    assert detalle["tecnico"]["id"] == grupo["tecnico"]["id"]
+    assert (detalle["tecnico"]["nombre"], detalle["tecnico"]["profesion"]) == ("Carlos Mamani", "mecanico")
+    assert detalle["tecnicos_apoyo"] == []
     assert detalle["ubicacion"]["sistema"] == "Llenadora"
     assert "descripcion" not in detalle
+
+
+def test_la_cuadrilla_ve_la_ot_y_solo_el_lider_la_cierra(api, grupo):
+    # pedido de la segunda institución (29/11/2026)
+    apoyo, sesion_apoyo = api.crear_tecnico(grupo["supervisor"], "Luis", "Torrez", profesion="electrico")
+    ot = crear_ot(api, grupo, apoyo=[apoyo["id"]])
+
+    assert [t["nombre"] for t in ot["tecnicos_apoyo"]] == ["Luis Torrez"]
+    mis_ots = api.cliente.get("/api/v1/ordenes-trabajo/mis-ots", headers=sesion_apoyo).json()
+    assert [o["id"] for o in mis_ots] == [ot["id"]]
+    assert api.cliente.get(f"/api/v1/ordenes-trabajo/{ot['id']}", headers=sesion_apoyo).status_code == 200
+    pm01 = [p for p in ot["pasos"] if p["clave_control"] == "PM01"]
+    respuesta = cerrar(api, sesion_apoyo, ot, pm01[0])
+    assert respuesta.status_code == 403
+    assert "líder" in respuesta.json()["detail"]
+    assert cerrar(api, grupo["sesion_tecnico"], ot, pm01[0]).status_code == 201
 
 
 def test_el_tecnico_cierra_todos_los_pm01_y_la_ot_queda_cerrada(api, grupo):

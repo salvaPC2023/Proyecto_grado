@@ -12,7 +12,7 @@ void main() {
 
     expect(find.text('2 Técnicos a cargo'), findsOneWidget);
     expect(find.text('Luis Quispe Mamani'), findsOneWidget);
-    expect(find.text('Inactivo'), findsOneWidget);
+    expect(find.text('Cuenta inactiva'), findsOneWidget);
   });
 
   testWidgets('avisa si no hay técnicos', (tester) async {

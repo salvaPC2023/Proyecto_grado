@@ -20,6 +20,7 @@ class RepositorioOrdenesTrabajo(ABC):
 
     @abstractmethod
     def listar_por_tecnico(self, tecnico_id: UUID, fecha: date | None = None) -> list[OrdenDeTrabajo]:
+        """OT de su cuadrilla: donde es líder o técnico de apoyo"""
         ...
 
     @abstractmethod

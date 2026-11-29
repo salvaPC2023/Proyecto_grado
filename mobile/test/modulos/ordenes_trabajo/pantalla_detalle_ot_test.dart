@@ -75,9 +75,64 @@ void main() {
     await montarPantalla(tester, const PantallaDetalleOt(otId: 'ot1'), sesion: perfilSupervisor);
 
     expect(find.text('Coordinación'), findsOneWidget);
-    expect(find.text('Luis Quispe Mamani'), findsOneWidget);
-    expect(find.text('Eléctrico'), findsOneWidget);
+    expect(find.text('Luis Quispe Mamani (Eléctrico)'), findsOneWidget);
     expect(find.text('Detenido para intervención'), findsOneWidget);
+  });
+
+  group('cuadrilla (segunda institución, 29/11/2026)', () {
+    const lider = TecnicoDeOt(nombre: 'Carlos Mamani Quispe', profesion: 'mecanico', id: 't9', usuarioId: 'u9');
+    const apoyo = TecnicoDeOt(nombre: 'Luis Quispe Mamani', profesion: 'electrico', id: 't2', usuarioId: 'u2');
+
+    testWidgets('muestra al líder y a los técnicos de apoyo', (tester) async {
+      await montarPantalla(tester, const PantallaDetalleOt(otId: 'ot1'),
+          sesion: perfilSupervisor,
+          ordenes: RepositorioOrdenesTrabajoFalso(ots: [crearOt(tecnico: lider, tecnicosApoyo: [apoyo])]));
+
+      expect(find.text('Carlos Mamani Quispe (Mecánico)'), findsOneWidget);
+      expect(find.text('Luis Quispe Mamani (Eléctrico)'), findsOneWidget);
+      expect(find.text('Apoyo: '), findsOneWidget);
+    });
+
+    testWidgets('un técnico de apoyo ve la OT pero no puede cerrar pasos', (tester) async {
+      await montarPantalla(tester, const PantallaDetalleOt(otId: 'ot1'),
+          sesion: perfilTecnico, // usuario u2, de apoyo
+          ordenes: RepositorioOrdenesTrabajoFalso(ots: [crearOt(tecnico: lider, tecnicosApoyo: [apoyo])]));
+
+      expect(find.text('Cambiar filtro'), findsOneWidget);
+      expect(find.text('Registrar cierre'), findsNothing);
+      expect(find.textContaining('Eres técnico de apoyo en esta OT'), findsOneWidget);
+    });
+
+    testWidgets('el líder sí puede cerrar pasos', (tester) async {
+      const liderConectado = TecnicoDeOt(nombre: 'Luis Quispe Mamani', profesion: 'electrico', id: 't2', usuarioId: 'u2');
+      await montarPantalla(tester, const PantallaDetalleOt(otId: 'ot1'),
+          sesion: perfilTecnico,
+          ordenes: RepositorioOrdenesTrabajoFalso(ots: [crearOt(tecnico: liderConectado, tecnicosApoyo: [lider])]));
+
+      expect(find.text('Registrar cierre'), findsOneWidget);
+      expect(find.textContaining('Eres técnico de apoyo'), findsNothing);
+    });
+  });
+
+  testWidgets('la estandarización recibe la OT y el paso y muestra las incoherencias', (tester) async {
+    // pedido de la segunda institución: el modelo revisa la descripción con el contexto de la OT
+    final estandarizacion = RepositorioEstandarizacionFalso(
+      advertencias: ['El agua no corresponde a un cambio de aceite'],
+    );
+    await montarPantalla(tester, const PantallaDetalleOt(otId: 'ot1'),
+        sesion: perfilTecnico, estandarizacion: estandarizacion);
+
+    await tocar(tester, find.text('Registrar cierre'));
+    await tester.enterText(find.byType(TextField).at(0), '2');
+    await tester.enterText(find.byType(TextField).at(1), 'se uso 500 litros de agua');
+    await tocar(tester, find.widgetWithText(FilledButton, 'Estandarizar y revisar'));
+
+    expect(estandarizacion.otIdRecibido, 'ot1');
+    expect(estandarizacion.pasoIdRecibido, 'p2');
+    expect(find.text('Revisa tu descripción: no parece coherente con la OT'), findsOneWidget);
+    expect(find.text('• El agua no corresponde a un cambio de aceite'), findsOneWidget);
+    // no bloquea: el técnico puede registrar el cierre igual
+    expect(find.widgetWithText(FilledButton, 'Registrar cierre'), findsOneWidget);
   });
 
   testWidgets('los pasos de seguridad no llevan número y los del supervisor empiezan en 1', (tester) async {

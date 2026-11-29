@@ -6,13 +6,18 @@ import pytest
 from openpyxl import Workbook
 
 from src.modulos.importacion.dominio.reglas import fecha_de, niveles_de_ubicacion, numero_de, si_o_no
-from src.modulos.importacion.infraestructura.lector_excel import ENCABEZADOS_OTS, leer_ots, leer_plantilla
+from src.modulos.importacion.infraestructura.lector_excel import ENCABEZADOS_OTS, ENCABEZADOS_OTS_SIN_CUADRILLA, leer_ots, leer_plantilla
 
 # Tabla de órdenes de trabajo de la plantilla: una fila por paso; las filas con el mismo número de OT
 # forman una sola orden. Pedido del supervisor en la prueba con usuarios del 23/10/2026.
 
+# formato anterior a la cuadrilla (una sola columna Técnico): se sigue aceptando
 ENCABEZADOS = ["OT", "Título", "Tipo", "Ubicación Técnica", "Técnico", "Prioridad", "Inicio", "Fin",
                "Equipo en Funcionamiento", "Clave", "Descripción del Paso", "Horas"]
+
+
+ENCABEZADOS_CUADRILLA = ["OT", "Título", "Tipo", "Ubicación Técnica", "Técnico Líder", "Técnicos de Apoyo", "Prioridad",
+                         "Inicio", "Fin", "Equipo en Funcionamiento", "Clave", "Descripción del Paso", "Horas"]
 
 
 def _libro_con_ots(filas, encabezados=ENCABEZADOS) -> bytes:
@@ -30,7 +35,34 @@ def _libro_con_ots(filas, encabezados=ENCABEZADOS) -> bytes:
 def test_los_encabezados_de_la_plantilla_coinciden_con_los_del_lector():
     from src.modulos.importacion.dominio.reglas import normalizar
 
-    assert [normalizar(e) for e in ENCABEZADOS] == ENCABEZADOS_OTS
+    assert [normalizar(e) for e in ENCABEZADOS] == ENCABEZADOS_OTS_SIN_CUADRILLA
+    assert [normalizar(e) for e in ENCABEZADOS_CUADRILLA] == ENCABEZADOS_OTS
+
+
+def test_lee_la_cuadrilla_lider_y_tecnicos_de_apoyo():
+    # pedido de la segunda institución (29/11/2026)
+    contenido = _libro_con_ots([
+        [1, "Cambio de aceite", "OE01", "Embotellado / Area 1 / Llenadora", "Carlos Mamani Quispe",
+         "Luis Torrez Vargas, Miguel Angel Choque", 1, datetime(2026, 11, 29, 8), datetime(2026, 11, 29, 12),
+         "No", "PM01", "Drenar el aceite", 1.5],
+    ], encabezados=ENCABEZADOS_CUADRILLA)
+
+    [fila] = leer_ots(contenido)
+
+    assert fila.tecnico == "Carlos Mamani Quispe"
+    assert fila.tecnicos_apoyo == "Luis Torrez Vargas, Miguel Angel Choque"
+    assert (fila.prioridad, fila.clave, fila.horas) == ("1", "PM01", "1.5")
+
+
+def test_el_formato_anterior_queda_sin_tecnicos_de_apoyo():
+    contenido = _libro_con_ots([
+        [1, "Cambio de aceite", "OE01", "Embotellado / Area 1 / Llenadora", "Carlos Mamani Quispe", 1,
+         datetime(2026, 11, 29, 8), datetime(2026, 11, 29, 12), "No", "PM01", "Drenar el aceite", 1.5],
+    ])
+
+    [fila] = leer_ots(contenido)
+
+    assert (fila.tecnico, fila.tecnicos_apoyo, fila.prioridad) == ("Carlos Mamani Quispe", "", "1")
 
 
 def test_lee_una_fila_por_paso_con_su_numero_de_fila():
