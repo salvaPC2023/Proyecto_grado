@@ -8,13 +8,20 @@ from ..dominio.codigos import reponer_codigos
 from ..dominio.estructura import cumple_estructura
 from ..dominio.mediciones import conserva_mediciones, quitar_unidades_agregadas
 from ..dominio.modelos import MAX_ADVERTENCIAS, Advertencia, ContextoOT, Estandarizacion
-from ..dominio.puertos import ServicioEstandarizacion, ServicioNoDisponible
+from ..dominio.puertos import EstandarizacionRechazada, ServicioEstandarizacion
 
 registro = logging.getLogger("uvicorn.error")
 
 
 class DescripcionVacia(Exception):
     pass
+
+
+class DescripcionAmbigua(Exception):
+    """Muy pocas palabras para saber qué se hizo; no se llama al modelo"""
+
+
+MIN_PALABRAS = 3
 
 
 def numeros_de(texto: str) -> list[str]:
@@ -28,6 +35,8 @@ def estandarizar_descripcion(texto: str, servicio: ServicioEstandarizacion, cont
     texto = texto.strip()
     if not texto:
         raise DescripcionVacia()
+    if len(re.findall(r"\w+", texto)) < MIN_PALABRAS:
+        raise DescripcionAmbigua()
 
     respuesta = servicio.estandarizar(texto, contexto)
     resultado = corregir_respuesta(texto, respuesta.texto)
@@ -37,7 +46,7 @@ def estandarizar_descripcion(texto: str, servicio: ServicioEstandarizacion, cont
     if motivo:
         # queda en la terminal del backend para saber por qué falló (las pruebas con usuarios lo necesitan)
         registro.warning("Estandarización rechazada: %s", motivo)
-        raise ServicioNoDisponible()
+        raise EstandarizacionRechazada(causa_de_rechazo(motivo), motivo)
     return Estandarizacion(texto=resultado, advertencias=advertencias_validas(texto, respuesta.advertencias))
 
 
@@ -69,6 +78,15 @@ def corregir_respuesta(texto: str, resultado: str) -> str:
     if not resultado:
         return resultado
     return reponer_codigos(texto, quitar_unidades_agregadas(texto, resultado))
+
+
+def causa_de_rechazo(motivo: str) -> str:
+    """Agrupa el motivo técnico en la causa que se explica al técnico"""
+    if motivo.startswith("la respuesta pasa"):
+        return "larga"
+    if motivo.startswith(("cambiaron los números", "se quitó o agregó")):
+        return "datos"
+    return "ambigua"  # vacía o fuera de la plantilla: el modelo no pudo ordenar la descripción
 
 
 def motivo_de_rechazo(texto: str, resultado: str) -> str | None:

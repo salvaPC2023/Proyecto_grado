@@ -89,7 +89,7 @@ class _PantallaCierrePasoState extends ConsumerState<PantallaCierrePaso> {
         _sinConexion = error is ErrorSinConexion;
         // sin señal no se puede estandarizar: se sigue con el texto del técnico, igual que si fallara el modelo
         _errorEstandarizacion = _sinConexion
-            ? 'Sin conexión: no se puede estandarizar ahora. Continúa con tu texto; el cierre se guardará '
+            ? 'Sin conexión a internet: no se puede estandarizar ahora. Continúa con tu texto; el cierre se guardará '
                 'en el celular y se enviará solo cuando vuelva la señal.'
             : mensajeDeError(error);
       });
@@ -371,7 +371,7 @@ class _AvisoCoherencia extends StatelessWidget {
               SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Revisa tu descripción: no parece coherente con la OT',
+                  'Revisa tu descripción: no parece relacionada o coherente con la tarea de la OT',
                   style: TextStyle(color: Color(0xFF92400E), fontWeight: FontWeight.w700),
                 ),
               ),

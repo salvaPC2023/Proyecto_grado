@@ -1,9 +1,9 @@
 import pytest
 
-from src.modulos.estandarizacion.aplicacion.estandarizar_descripcion import DescripcionVacia, estandarizar_descripcion
+from src.modulos.estandarizacion.aplicacion.estandarizar_descripcion import DescripcionAmbigua, DescripcionVacia, estandarizar_descripcion
 from src.modulos.estandarizacion.dominio.estructura import ACTIVIDADES, EQUIPO, MATERIALES, OBSERVACIONES, cumple_estructura, secciones_de
 from src.modulos.estandarizacion.dominio.modelos import Advertencia, ContextoOT, PasoDeContexto, RespuestaModelo
-from src.modulos.estandarizacion.dominio.puertos import ServicioEstandarizacion, ServicioNoDisponible
+from src.modulos.estandarizacion.dominio.puertos import EstandarizacionRechazada, ServicioEstandarizacion, ServicioNoDisponible
 from src.modulos.estandarizacion.infraestructura.prompt_sistema import PROMPT_SISTEMA
 
 # La respuesta de OpenAI no es determinista, así que no se prueba: se reemplaza por un servicio
@@ -49,15 +49,19 @@ def test_respuesta_con_la_estructura_de_la_plantilla_se_acepta():
 def test_respuesta_sin_la_estructura_de_la_plantilla_se_rechaza():
     sin_estructura = "Se cambió el rodamiento del motor de la llenadora. Temperatura 85 °C y vibración 4.5 mm/s."
 
-    with pytest.raises(ServicioNoDisponible):
+    with pytest.raises(EstandarizacionRechazada) as error:
         estandarizar_descripcion(ORIGINAL, ServicioFalso(sin_estructura))
+
+    assert error.value.causa == "ambigua"
 
 
 def test_respuesta_que_pierde_un_valor_numerico_se_rechaza():
     sin_la_vibracion = RESPUESTA_CORRECTA.replace("\n\nMediciones de vibración:\n- Motor: 4.5 mm/s", "")
 
-    with pytest.raises(ServicioNoDisponible):
+    with pytest.raises(EstandarizacionRechazada) as error:
         estandarizar_descripcion(ORIGINAL, ServicioFalso(sin_la_vibracion))
+
+    assert error.value.causa == "datos"
 
 
 def test_respuesta_que_cambia_un_valor_numerico_se_rechaza():
@@ -95,6 +99,15 @@ def test_texto_vacio_no_llama_al_modelo():
 
     with pytest.raises(DescripcionVacia):
         estandarizar_descripcion("   ", servicio)
+
+    assert servicio.llamadas == 0
+
+
+def test_una_descripcion_de_menos_de_3_palabras_es_ambigua_y_no_llama_al_modelo():
+    servicio = ServicioFalso(RESPUESTA_CORRECTA)
+
+    with pytest.raises(DescripcionAmbigua):
+        estandarizar_descripcion("todo bien", servicio)
 
     assert servicio.llamadas == 0
 

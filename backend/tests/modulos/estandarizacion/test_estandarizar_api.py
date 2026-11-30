@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from src.main import app
 from src.modulos.acceso_roles.infraestructura.dependencias import UsuarioAutenticado, obtener_usuario_actual
 from src.modulos.estandarizacion.dominio.modelos import Advertencia, RespuestaModelo
-from src.modulos.estandarizacion.dominio.puertos import ServicioEstandarizacion, ServicioNoDisponible, TiempoAgotado
+from src.modulos.estandarizacion.dominio.puertos import EstandarizacionRechazada, ServicioEstandarizacion, ServicioNoDisponible, TiempoAgotado
 from src.modulos.estandarizacion.infraestructura import router
 
 URL = "/api/v1/descripciones/estandarizar"
@@ -62,6 +62,30 @@ def test_si_el_proveedor_falla_responde_503(cliente, monkeypatch):
     respuesta = cliente.post(URL, json={"texto": "cambie el rodamiento"})
 
     assert respuesta.status_code == 503
+    assert "sin conexión a internet" in respuesta.json()["detail"]
+
+
+@pytest.mark.parametrize("causa, parte_del_mensaje", [
+    ("ambigua", "demasiado breve o ambigua"),
+    ("datos", "sin alterar tus datos"),
+    ("larga", "demasiado larga"),
+])
+def test_un_rechazo_explica_la_causa_al_tecnico(cliente, monkeypatch, causa, parte_del_mensaje):
+    _usar(monkeypatch, ServicioQueFalla(EstandarizacionRechazada(causa)))
+
+    respuesta = cliente.post(URL, json={"texto": "cambie el rodamiento"})
+
+    assert respuesta.status_code == 422
+    assert parte_del_mensaje in respuesta.json()["detail"]
+
+
+def test_una_descripcion_muy_breve_se_rechaza_como_ambigua(cliente, monkeypatch):
+    _usar(monkeypatch, ServicioQueResponde())
+
+    respuesta = cliente.post(URL, json={"texto": "listo"})
+
+    assert respuesta.status_code == 422
+    assert "demasiado breve o ambigua" in respuesta.json()["detail"]
 
 
 def test_solo_el_tecnico_puede_estandarizar(monkeypatch):

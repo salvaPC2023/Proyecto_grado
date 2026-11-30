@@ -129,7 +129,7 @@ void main() {
 
     expect(estandarizacion.otIdRecibido, 'ot1');
     expect(estandarizacion.pasoIdRecibido, 'p2');
-    expect(find.text('Revisa tu descripción: no parece coherente con la OT'), findsOneWidget);
+    expect(find.text('Revisa tu descripción: no parece relacionada o coherente con la tarea de la OT'), findsOneWidget);
     expect(find.text('• El agua no corresponde a un cambio de aceite'), findsOneWidget);
     // no bloquea: el técnico puede registrar el cierre igual
     expect(find.widgetWithText(FilledButton, 'Registrar cierre'), findsOneWidget);
@@ -167,7 +167,7 @@ void main() {
       await tester.enterText(find.byType(TextField).at(1), 'Se cambió el filtro');
       await tocar(tester, find.widgetWithText(FilledButton, 'Estandarizar y revisar'));
 
-      expect(find.textContaining('Sin conexión: no se puede estandarizar ahora'), findsOneWidget);
+      expect(find.textContaining('Sin conexión a internet: no se puede estandarizar ahora'), findsOneWidget);
       await tocar(tester, find.text('Continuar con el texto original'));
       expect(find.text('Sin conexión: el cierre se guardará en el celular y se enviará solo cuando vuelva la señal.'), findsOneWidget);
       await tocar(tester, find.widgetWithText(FilledButton, 'Registrar cierre'));
